@@ -1,0 +1,365 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{CERTIFICATE_HEADING}}</title>
+
+<style>
+@page {
+    size: A4 landscape;
+    margin: 0;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 297mm;
+    height: 210mm;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: white;
+    color: #222;
+}
+
+.certificate {
+    position: relative;
+    width: 297mm;
+    height: 210mm;
+    overflow: hidden;
+    padding: 7mm 10mm 8mm;
+    border: 2.2mm solid #1f5d91;
+    background: radial-gradient(circle at center, rgba(31,93,145,.045), transparent 48%), #fff;
+}
+
+.certificate::before {
+    content: "";
+    position: absolute;
+    inset: 3mm;
+    border: .55mm solid #79a9cf;
+    pointer-events: none;
+}
+
+.watermark {
+    position: absolute;
+    width: 105mm;
+    left: 50%;
+    top: 58%;
+    transform: translate(-50%, -50%);
+    opacity: .045;
+}
+
+.content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    text-align: center;
+}
+
+.header {
+    height: 32mm;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.logo {
+    position: absolute;
+    left: 1mm;
+    top: 0;
+    width: 31mm;
+    height: 31mm;
+    object-fit: contain;
+}
+
+.header-text {
+    margin-left: 10mm;
+}
+
+.foundation {
+    font-size: 4.5mm;
+    font-weight: 700;
+    margin-bottom: 1mm;
+}
+
+.college {
+    color: #124b78;
+    font-size: 6mm;
+    line-height: 1.12;
+    font-weight: 800;
+}
+
+.established {
+    font-size: 3.1mm;
+    font-weight: 700;
+    margin-top: 1mm;
+}
+
+.title {
+    margin-top: 4mm;
+    color: #1b557f;
+    font-size: 11mm;
+    font-weight: 900;
+    letter-spacing: .7mm;
+    text-transform: uppercase;
+}
+
+.subtitle {
+    margin-top: 2mm;
+    font-size: 5mm;
+    font-weight: 700;
+    letter-spacing: .35mm;
+    color: #555;
+    text-transform: uppercase;
+}
+
+.awarded {
+    margin-top: 7mm;
+    font-size: 5mm;
+    font-style: italic;
+}
+
+.student-name {
+    display: inline-block;
+    min-width: 130mm;
+    margin-top: 3mm;
+    padding: 0 5mm 1.5mm;
+    border-bottom: .4mm solid #444;
+    font-size: 8mm;
+    font-weight: 700;
+    color: #111;
+}
+
+.from {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 3mm;
+    margin-top: 2mm;
+    font-size: 4.5mm;
+}
+
+.from-value {
+    min-width: 125mm;
+    padding-bottom: 1mm;
+    border-bottom: .35mm solid #555;
+    font-size: 5.2mm;
+    font-weight: 700;
+}
+
+.completion {
+    margin-top: 5mm;
+    font-size: 4.8mm;
+    font-style: italic;
+}
+
+.course {
+    display: inline-block;
+    min-width: 95mm;
+    margin-top: 2mm;
+    padding: 0 4mm 1.2mm;
+    border-bottom: .4mm solid #555;
+    color: #1e668f;
+    font-size: 6.5mm;
+    font-weight: 800;
+}
+
+.details {
+    margin: 4mm auto 0;
+    width: 235mm;
+    font-size: 4.1mm;
+    line-height: 1.45;
+    font-style: italic;
+}
+
+.signatures {
+    position: absolute;
+    left: 5mm;
+    right: 5mm;
+    bottom: 5mm;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12mm;
+}
+
+.signature {
+    text-align: center;
+    font-family: Arial, sans-serif;
+}
+
+.signature-line {
+    height: 18mm;
+    border-bottom: .45mm solid #333;
+    margin-bottom: 1.5mm;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 1mm;
+}
+
+.signature-image {
+    max-height: 16mm;
+    max-width: 55mm;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.signature-name {
+    font-size: 4.1mm;
+    font-weight: 800;
+    color: #174d73;
+}
+
+.signature-title {
+    margin-top: .8mm;
+    font-size: 3.6mm;
+    font-weight: 700;
+}
+
+.footer {
+    position: absolute;
+    right: 9mm;
+    bottom: 2mm;
+    font-family: Arial, sans-serif;
+    font-size: 2.6mm;
+    color: #777;
+}
+</style>
+</head>
+
+<body>
+<div class="certificate">
+
+    <img class="watermark"
+         src="assets/college_logo.jpg"
+         alt="College watermark">
+
+    <div class="content">
+
+        <!-- College Header -->
+        <div class="header">
+
+            <img class="logo"
+                 src="assets/college_logo.jpg"
+                 alt="College Logo">
+
+            <div class="header-text">
+
+                <div class="foundation">
+                    {{FOUNDATION_NAME}}
+                </div>
+
+                <div class="college">
+                    {{COLLEGE_NAME}}
+                </div>
+
+                <div class="established">
+                    ESTD. : {{ESTABLISHED_YEAR}}
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Certificate Heading -->
+        <div class="title">
+            {{CERTIFICATE_HEADING}}
+        </div>
+
+        <div class="subtitle">
+            {{CERTIFICATE_SUBHEADING}}
+        </div>
+
+        <div class="awarded">
+            {{CERTIFICATE_DESCRIPTION}}
+        </div>
+
+        <!-- Student Details -->
+        <div class="student-name">
+            {{STUDENT_NAME}}
+        </div>
+
+        <div class="from">
+            <span>From</span>
+
+            <span class="from-value">
+                {{FROM_ORGANIZATION}}
+            </span>
+        </div>
+
+        <div class="completion">
+            for successfully completing
+        </div>
+
+        <div class="course">
+            {{COURSE_NAME}}
+        </div>
+
+        <div class="details">
+            {{DETAILS_PREFIX}}
+            <strong>{{COLLEGE_NAME}}</strong>
+            {{DETAILS_DATE_PREFIX}}
+            <strong>{{DATE}}</strong>.
+        </div>
+
+        <!-- Dynamic Signatories -->
+        <div class="signatures">
+
+            <!-- Signatory 1 -->
+            <div class="signature">
+                <div class="signature-line">{{SIGNATORY_1_SIGNATURE}}</div>
+
+                <div class="signature-name">
+                    {{SIGNATORY_1_NAME}}
+                </div>
+
+                <div class="signature-title">
+                    {{SIGNATORY_1_ROLE}}
+                </div>
+            </div>
+
+            <!-- Signatory 2 -->
+            <div class="signature">
+                <div class="signature-line">{{SIGNATORY_2_SIGNATURE}}</div>
+
+                <div class="signature-name">
+                    {{SIGNATORY_2_NAME}}
+                </div>
+
+                <div class="signature-title">
+                    {{SIGNATORY_2_ROLE}}
+                </div>
+            </div>
+
+            <!-- Signatory 3 -->
+            <div class="signature">
+                <div class="signature-line">{{SIGNATORY_3_SIGNATURE}}</div>
+
+                <div class="signature-name">
+                    {{SIGNATORY_3_NAME}}
+                </div>
+
+                <div class="signature-title">
+                    {{SIGNATORY_3_ROLE}}
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Certificate Footer -->
+        <div class="footer">
+            Certificate ID: {{CERTIFICATE_ID}}
+        </div>
+
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Secrets & local environment files
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Backups, caches & logs
+backups/
+*.log
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.py[cod]
+
+# Virtual environments & dependencies
+venv/
+**/venv/
+.venv/
+**/.venv/
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

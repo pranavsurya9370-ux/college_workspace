@@ -1,0 +1,88 @@
+# Unified College Workspace ERP — Docker Compose
+# Keeps BOTH databases completely separate with dedicated volumes and internal-only APIs.
+# Provide strong secrets via a root `.env` file (never commit `.env`).
+
+services:
+  event-manager:
+    build:
+      context: ./Event_management
+      dockerfile: Dockerfile
+    environment:
+      FLASK_ENV: production
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: 5001
+      PORT: 5001
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in root .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in root .env}
+      AUTH_COOKIE_NAME: college_erp_token
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      DATABASE_URL: sqlite:///event_manager.db
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?Set CERTIFICATE_API_KEY in root .env}
+      CERTIFICATE_AUTOMATION_URL: http://certificate-automation:5002
+    expose:
+      - "5001"
+    volumes:
+      - event_manager_db:/app/backend/instance
+      - event_manager_uploads:/app/backend/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  certificate-automation:
+    build:
+      context: ./certificate-automation
+      dockerfile: Dockerfile
+    command: ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--worker-class", "gthread", "--threads", "8", "--timeout", "120", "app:app"]
+    environment:
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: 5002
+      AUTH_REQUIRED: "true"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in root .env}
+      AUTH_COOKIE_NAME: college_erp_token
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      EVENT_MANAGER_API_URL: http://event-manager:5001
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?Set CERTIFICATE_API_KEY in root .env}
+      EMAIL_ADDRESS: ${EMAIL_ADDRESS:-}
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      CERTIFICATE_DISTRIBUTION_DB: /app/data/distribution.sqlite3
+    expose:
+      - "5002"
+    volumes:
+      - cert_data:/app/data
+      - cert_files:/app/certificates
+      - cert_config:/app/config
+      - cert_signatures:/app/static/signatures
+    depends_on:
+      event-manager:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: portal-shell/Dockerfile
+    ports:
+      - "${PORTAL_PORT:-8080}:8080"
+    depends_on:
+      event-manager:
+        condition: service_healthy
+      certificate-automation:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  event_manager_db:
+  event_manager_uploads:
+  cert_data:
+  cert_files:
+  cert_config:
+  cert_signatures:

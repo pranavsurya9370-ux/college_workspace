@@ -1,0 +1,90 @@
+# Centralized College Workspace ERP — Render Free Tier Blueprint
+# Deploys 3 free Docker web services + 1 free PostgreSQL database.
+# See RENDER_DEPLOY.md for exact setup steps, URL wiring, and free-tier caveats.
+
+services:
+  - type: web
+    name: college-event-manager
+    runtime: docker
+    plan: free
+    dockerContext: ./Event_management
+    dockerfilePath: ./Event_management/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      # Enter the EXACT SAME value on college-certificate-automation
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_EXPIRES_HOURS
+        value: "12"
+      - key: AUTH_COOKIE_NAME
+        value: college_erp_token
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_COOKIE_SAMESITE
+        value: Lax
+      # Enter the EXACT SAME value on college-certificate-automation
+      - key: CERTIFICATE_API_KEY
+        sync: false
+      # Set to https://<your-gateway-name>.onrender.com
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: event-manager-db
+          property: connectionString
+
+  - type: web
+    name: college-certificate-automation
+    runtime: docker
+    plan: free
+    dockerContext: ./certificate-automation
+    dockerfilePath: ./certificate-automation/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_REQUIRED
+        value: "true"
+      # Must match college-event-manager exactly
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: AUTH_COOKIE_NAME
+        value: college_erp_token
+      # Must match college-event-manager exactly
+      - key: CERTIFICATE_API_KEY
+        sync: false
+      # Set to https://<your-event-manager-name>.onrender.com
+      - key: EVENT_MANAGER_API_URL
+        sync: false
+      # Set to https://<your-gateway-name>.onrender.com
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CERTIFICATE_DISTRIBUTION_DB
+        value: /app/data/distribution.sqlite3
+      # Render Free blocks SMTP ports (25/465/587).
+      # Use Resend HTTPS API (port 443) for certificate emails on Free tier:
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+
+  - type: web
+    name: college-erp-gateway
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./portal-shell/Dockerfile
+    healthCheckPath: /gateway-health
+    envVars:
+      # Set to https://<your-event-manager-name>.onrender.com (no trailing slash)
+      - key: EVENT_MANAGER_ORIGIN
+        sync: false
+      # Set to https://<your-cert-automation-name>.onrender.com (no trailing slash)
+      - key: CERT_AUTOMATION_ORIGIN
+        sync: false
+
+databases:
+  - name: event-manager-db
+    plan: free

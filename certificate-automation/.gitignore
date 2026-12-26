@@ -1,0 +1,22 @@
+
+.env
+venv/
+__pycache__/
+*.pyc
+
+# Generated certificates and logs
+certificates/
+logs/
+
+# Private student data
+input/students.xlsx
+input/~$students.xlsx
+input/*.xlsx
+input/~$*
+
+# Local roster and email delivery database
+data/
+
+# Uploaded signature images and generated delivery reports
+static/signatures/
+email_report.csv

@@ -1,0 +1,9 @@
+# Local-only override to bind the unified gateway strictly on localhost.
+# Do NOT select this file on Coolify — Coolify routes HTTPS traffic to `expose: 8080`.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d
+
+services:
+  gateway:
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8080}:8080"

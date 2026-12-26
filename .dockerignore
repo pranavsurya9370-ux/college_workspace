@@ -1,0 +1,52 @@
+# Root Docker build context exclusions (prevents leaking secrets/data & shrinks gateway build)
+.git
+**/.git
+.gitignore
+**/.gitignore
+backups
+.vscode
+.idea
+
+# Never include real environment files or secrets in Docker build context
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Python environments & caches
+venv
+**/venv
+.venv
+**/.venv
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+**/.pytest_cache
+
+# Node caches & prebuilt dist (rebuilt cleanly inside Docker)
+node_modules
+**/node_modules
+**/dist
+
+# Runtime databases, uploads, certificates & PII
+*.db
+*.sqlite
+*.sqlite3
+Event_management/backend/instance
+Event_management/backend/uploads/*
+!Event_management/backend/uploads/.gitkeep
+certificate-automation/data
+certificate-automation/certificates
+certificate-automation/static/signatures
+certificate-automation/input/*.xlsx
+certificate-automation/input/~$*
+certificate-automation/email_report.csv
+certificate-automation/logs
+
+# Logs & docs
+*.log
+README.md
+RENDER_DEPLOY.md

@@ -1,6 +1,13 @@
-# Unified College Workspace ERP — Docker Compose
-# Keeps BOTH databases completely separate with dedicated volumes and internal-only APIs.
-# Provide strong secrets via a root `.env` file (never commit `.env`).
+# =============================================================================
+# Unified College Workspace ERP — Docker Compose (Coolify & Local Compatible)
+#
+# - Keeps BOTH databases completely separate with persistent named volumes.
+# - Internal-only service networking (no conflicting host port bindings).
+# - For Coolify: assign your public HTTPS domain to the `gateway` service (port 8080)
+#   and set SECRET_KEY, JWT_SECRET_KEY, CERTIFICATE_API_KEY, CORS_ORIGINS, and
+#   AUTH_COOKIE_SECURE=true in Coolify -> Environment Variables (Runtime).
+# - For local testing: run with `-f docker-compose.yml -f docker-compose.local.yml`.
+# =============================================================================
 
 services:
   event-manager:
@@ -12,13 +19,15 @@ services:
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: 5001
       PORT: 5001
-      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in root .env}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in root .env}
-      AUTH_COOKIE_NAME: college_erp_token
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required — set it in Coolify Environment Variables or root .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required — set the same value for both services}
+      JWT_EXPIRES_HOURS: ${JWT_EXPIRES_HOURS:-12}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-college_erp_token}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
-      DATABASE_URL: sqlite:///event_manager.db
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
-      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?Set CERTIFICATE_API_KEY in root .env}
+      AUTH_COOKIE_SAMESITE: ${AUTH_COOKIE_SAMESITE:-Lax}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///event_manager.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?CERTIFICATE_API_KEY is required — set the same value for both services}
       CERTIFICATE_AUTOMATION_URL: http://certificate-automation:5002
     expose:
       - "5001"
@@ -29,26 +38,40 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/api/health', timeout=3)"]
       interval: 30s
       timeout: 5s
+      start_period: 20s
       retries: 3
+    init: true
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
   certificate-automation:
     build:
       context: ./certificate-automation
       dockerfile: Dockerfile
-    command: ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--worker-class", "gthread", "--threads", "8", "--timeout", "120", "app:app"]
+    command: ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--worker-class", "gthread", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app:app"]
     environment:
       FLASK_HOST: 0.0.0.0
       FLASK_PORT: 5002
+      PORT: 5002
       AUTH_REQUIRED: "true"
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in root .env}
-      AUTH_COOKIE_NAME: college_erp_token
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required — set the same value for both services}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-college_erp_token}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       EVENT_MANAGER_API_URL: http://event-manager:5001
-      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?Set CERTIFICATE_API_KEY in root .env}
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?CERTIFICATE_API_KEY is required — set the same value for both services}
+      CERTIFICATE_DISTRIBUTION_DB: /app/data/distribution.sqlite3
+      STUDENT_LIST_FILES_DIR: /app/data/student_lists
+      CERTIFICATE_REPORT_FILE: /app/data/email_report.csv
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-32}
+      MAX_SIGNATURE_MB: ${MAX_SIGNATURE_MB:-2}
       EMAIL_ADDRESS: ${EMAIL_ADDRESS:-}
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
-      CERTIFICATE_DISTRIBUTION_DB: /app/data/distribution.sqlite3
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TIMEOUT: ${SMTP_TIMEOUT:-30}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
     expose:
       - "5002"
     volumes:
@@ -63,21 +86,37 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/api/health', timeout=3)"]
       interval: 30s
       timeout: 5s
+      start_period: 30s
       retries: 3
+    init: true
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
   gateway:
     build:
       context: .
       dockerfile: portal-shell/Dockerfile
-    ports:
-      - "${PORTAL_PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      EVENT_MANAGER_ORIGIN: http://event-manager:5001
+      CERT_AUTOMATION_ORIGIN: http://certificate-automation:5002
+    expose:
+      - "8080"
     depends_on:
       event-manager:
         condition: service_healthy
       certificate-automation:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   event_manager_db:

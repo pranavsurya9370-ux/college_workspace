@@ -482,16 +482,20 @@ def certificate_assets(filename):
 # --------------------------------------------------
 
 _STUDENT_COLUMN_ALIASES = {
-    "name": ("student_name", "name", "full_name"),
-    "email": ("student_email", "email", "email_address"),
+    "name": ("student_name", "name", "full_name", "participant_name"),
+    "email": ("student_email", "email", "email_address", "college_email", "student_mail"),
     "course": ("course", "course_name", "course_title"),
     "event_name": ("event_name", "event", "event_title"),
     "certificate_heading": ("certificate_heading", "heading"),
     "certificate_subheading": ("certificate_subheading", "subheading"),
     "certificate_description": ("certificate_description", "description"),
-    "organization_name": ("organization_name", "organization"),
+    "organization_name": ("organization_name", "organization", "organizer", "organiser"),
     "college_name": ("college_name", "institution_name"),
-    "issue_date": ("issue_date", "certificate_date", "date"),
+    "issue_date": ("issue_date", "certificate_date", "event_date", "date"),
+    "prn": ("prn", "prn_student_id", "student_id", "roll_no"),
+    "department": ("department", "dept"),
+    "academic_year": ("academic_year", "academic_year_class", "year", "class"),
+    "venue": ("venue", "location"),
 }
 _CANONICAL_STUDENT_HEADERS = {
     "name": "Student Name",
@@ -504,6 +508,10 @@ _CANONICAL_STUDENT_HEADERS = {
     "organization_name": "Organization Name",
     "college_name": "College Name",
     "issue_date": "Issue Date",
+    "prn": "PRN",
+    "department": "Department",
+    "academic_year": "Academic Year",
+    "venue": "Venue",
 }
 _EMAIL_ADDRESS_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -517,26 +525,55 @@ def _analyze_student_workbook(file_bytes):
     try:
         sheet = workbook.active
         rows = sheet.iter_rows(values_only=True)
-        headers = next(rows, None)
-        if not headers:
+
+        # Auto-detect the header row within the first 10 rows so Event Manager
+        # participant exports (which place a title banner on rows 1-3 and
+        # headers on row 5) upload seamlessly alongside standard workbooks.
+        def _build_column_map(candidate_row):
+            cmap = {}
+            for idx, val in enumerate(candidate_row):
+                if val is not None:
+                    norm_key = re.sub(
+                        r"[^a-z0-9]+",
+                        "_",
+                        str(val).strip().lower(),
+                    ).strip("_")
+                    cmap.setdefault(norm_key, idx)
+            return cmap
+
+        def _select_columns(cmap):
+            return {
+                field: next(
+                    (cmap[alias] for alias in aliases if alias in cmap),
+                    None,
+                )
+                for field, aliases in _STUDENT_COLUMN_ALIASES.items()
+            }
+
+        first_row = next(rows, None)
+        if not first_row:
             raise ValueError("The Excel file is empty.")
 
-        column_map = {}
-        for index, value in enumerate(headers):
-            if value is not None:
-                key = re.sub(
-                    r"[^a-z0-9]+",
-                    "_",
-                    str(value).strip().lower(),
-                ).strip("_")
-                column_map.setdefault(key, index)
-        selected_columns = {
-            field: next(
-                (column_map[alias] for alias in aliases if alias in column_map),
-                None,
-            )
-            for field, aliases in _STUDENT_COLUMN_ALIASES.items()
-        }
+        headers = first_row
+        column_map = _build_column_map(headers)
+        selected_columns = _select_columns(column_map)
+        data_start_row = 2
+
+        if selected_columns["name"] is None or selected_columns["email"] is None:
+            scanned = 1
+            for candidate in rows:
+                scanned += 1
+                cand_map = _build_column_map(candidate)
+                cand_selected = _select_columns(cand_map)
+                if cand_selected["name"] is not None and cand_selected["email"] is not None:
+                    headers = candidate
+                    column_map = cand_map
+                    selected_columns = cand_selected
+                    data_start_row = scanned + 1
+                    break
+                if scanned >= 10:
+                    break
+
         if selected_columns["name"] is None or selected_columns["email"] is None:
             raise ValueError(
                 "Excel must contain Student Name and Student Email columns."
@@ -593,7 +630,7 @@ def _analyze_student_workbook(file_bytes):
             "missing_emails": 0,
         }
         preview_rows = []
-        for source_row, row in enumerate(rows, start=2):
+        for source_row, row in enumerate(rows, start=data_start_row):
             cleaned_row = [
                 value.strip() if isinstance(value, str) else value
                 for value in row

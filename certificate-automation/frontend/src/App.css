@@ -460,8 +460,16 @@ code {
 .upload-zone input[type="file"] {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   cursor: pointer;
+}
+
+.upload-zone.is-dragover {
+  border-color: var(--navy);
+  background: var(--navy-soft);
+  box-shadow: 0 0 0 3px rgba(20, 50, 92, 0.14);
 }
 
 .upload-summary {
@@ -1182,7 +1190,8 @@ code {
 
 /* Unified ERP Shell embed mode */
 .erp-shell.embed-mode {
-  grid-template-columns: 1fr;
+  display: block;
+  width: 100%;
 }
 .erp-shell.embed-mode .erp-main {
   margin-left: 0;

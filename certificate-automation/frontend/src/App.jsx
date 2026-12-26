@@ -97,6 +97,7 @@ function App() {
 
   // Upload state
   const [uploadingExcel, setUploadingExcel] = useState(false);
+  const [isDragOverUpload, setIsDragOverUpload] = useState(false);
   const [lastUploadReport, setLastUploadReport] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -309,10 +310,14 @@ function App() {
     }
   }
 
-  // Excel upload handler — ALWAYS resets input via ref so multiple uploads always work
-  async function handleExcelUpload(event) {
-    const file = event.target.files?.[0];
+  // Excel upload helper — shared by file input change and drag-and-drop
+  async function uploadExcelFile(file) {
     if (!file) return;
+    if (!String(file.name || "").toLowerCase().endsWith(".xlsx")) {
+      notify("Please select a valid .xlsx Excel file.", "error");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
 
     setUploadingExcel(true);
     setNotice(null);
@@ -328,39 +333,57 @@ function App() {
 
       const validation = data.validation || {};
       const issueCount = validation.invalid_rows?.length || 0;
+      const uploadedBatchId = data.list?.id || "";
       setLastUploadReport({
         filename: data.filename || file.name,
-        listId: data.list?.id || "",
+        listId: uploadedBatchId,
         totalStudents: data.total_students || 0,
         reusedExisting: Boolean(data.reused_existing),
         validation,
       });
 
+      const nextBatch = uploadedBatchId || batchFilter;
+      if (uploadedBatchId) setBatchFilter(uploadedBatchId);
       await loadStudentLists();
-      await loadStudents(batchFilter);
+      await loadStudents(nextBatch);
 
       if (data.reused_existing) {
         notify(
-          `"${data.filename || file.name}" was already uploaded. Existing batch retained (${data.total_students} students) — no duplicates created.`
+          `"${data.filename || file.name}" was already uploaded. Switched to existing batch (${data.total_students} students) — no duplicates created.`
         );
       } else {
         notify(
-          `Uploaded "${data.filename || file.name}" with ${data.total_students} student(s). Previous batches remain available.${
+          `Uploaded "${data.filename || file.name}" with ${data.total_students} student(s).${
             issueCount ? ` ${issueCount} row(s) flagged for review.` : ""
           }`,
           issueCount ? "error" : "success"
         );
       }
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
-      notify(error.message, "error");
+      notify(error.message || "Excel upload failed.", "error");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setUploadingExcel(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
-      } else if (event.target) {
-        event.target.value = "";
       }
     }
+  }
+
+  async function handleExcelUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    await uploadExcelFile(file);
+  }
+
+  async function handleExcelDrop(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOverUpload(false);
+    if (uploadingExcel) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) await uploadExcelFile(file);
   }
 
   // Filtered students
@@ -1261,20 +1284,33 @@ function App() {
                   </button>
                 </div>
 
-                <label className={`upload-zone ${uploadingExcel ? "is-busy" : ""}`}>
+                <label
+                  className={`upload-zone ${uploadingExcel ? "is-busy" : ""} ${isDragOverUpload ? "is-dragover" : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!uploadingExcel) setIsDragOverUpload(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsDragOverUpload(false);
+                  }}
+                  onDrop={handleExcelDrop}
+                >
                   <Icon name="upload" size={28} />
                   <strong>
                     {uploadingExcel
                       ? "Processing Excel workbook..."
-                      : "Click to select an Excel workbook (.xlsx)"}
+                      : "Click or drag & drop an Excel workbook (.xlsx)"}
                   </strong>
                   <span>
-                    Required columns: Student Name, Student Email. Optional: Course Name, Event Name, Issue Date, Organization Name, College Name.
+                    Supports Event Manager exports directly! Required: Student Name, Email / College Email. Optional: Course Name, Event Name, Event Date / Issue Date, Organizer / Organization Name, PRN, Department, Venue.
                   </span>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".xlsx"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     onChange={handleExcelUpload}
                     disabled={uploadingExcel}
                     aria-label="Upload Excel file"

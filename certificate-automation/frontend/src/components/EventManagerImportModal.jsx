@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api.js";
+import { Icon } from "./Icon.jsx";
 
 export function EventManagerImportModal({ initialEventId = "", onClose, onImported }) {
   const [events, setEvents] = useState([]);
@@ -62,14 +63,14 @@ export function EventManagerImportModal({ initialEventId = "", onClose, onImport
               Pulls approved (and present, if required) participants securely via server-to-server API. Re-importing updates the same batch without duplicating already-sent certificates.
             </p>
           </div>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
-            ×
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close" disabled={importing}>
+            <Icon name="close" size={18} />
           </button>
         </div>
 
-        <div className="modal-body" style={{ display: "grid", gap: 14, padding: "16px 20px" }}>
+        <div className="modal-body" style={{ display: "grid", gap: 14 }}>
           {error && (
-            <div className="notice notice-error" role="alert">
+            <div className="alert alert-error" role="alert" style={{ marginBottom: 0 }}>
               <span>{error}</span>
             </div>
           )}
@@ -125,7 +126,7 @@ export function EventManagerImportModal({ initialEventId = "", onClose, onImport
           )}
         </div>
 
-        <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 20px" }}>
+        <div className="modal-footer">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={importing}>
             Cancel
           </button>

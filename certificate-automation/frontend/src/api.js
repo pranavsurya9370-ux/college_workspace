@@ -15,6 +15,12 @@ export async function apiFetch(path, options = {}) {
     : null;
 
   if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error(data?.error || "Your session has expired. Please sign in again through the College Portal.");
+    }
+    if (response.status === 413) {
+      throw new Error(data?.error || "The uploaded Excel file is too large.");
+    }
     throw new Error(data?.error || `Request failed (${response.status})`);
   }
   return data;

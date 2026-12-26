@@ -40,7 +40,18 @@ if (-not (Test-Path $emPython)) { throw "Event Manager venv python not found: $e
 if (-not (Test-Path $caPython)) { throw "Certificate Automation venv python not found: $caPython" }
 
 Write-Host ""
+Write-Host "Checking for stale processes on ports 5001, 5002, 8080..." -ForegroundColor Gray
+$existingPids = Get-NetTCPConnection -LocalPort 5001,5002,8080 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
+if ($existingPids) {
+  Write-Host "Stopping previous listeners: $($existingPids -join ', ')" -ForegroundColor Yellow
+  foreach ($procId in $existingPids) {
+    Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Seconds 1
+}
+
 Write-Host "Starting Centralized College Workspace ERP services..." -ForegroundColor Green
+$env:FLASK_ENV = "production"
 $emProc = Start-Process -FilePath $emPython -ArgumentList "run.py" -WorkingDirectory "$Root\Event_management\backend" -PassThru -NoNewWindow
 $caProc = Start-Process -FilePath $caPython -ArgumentList "app.py" -WorkingDirectory "$Root\certificate-automation" -PassThru -NoNewWindow
 Start-Sleep -Seconds 2

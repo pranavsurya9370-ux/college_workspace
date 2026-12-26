@@ -18,6 +18,9 @@ export async function apiFetch(path, options = {}) {
     if (response.status === 401) {
       throw new Error(data?.error || "Your session has expired. Please sign in again through the College Portal.");
     }
+    if (response.status === 404 && !data?.error) {
+      throw new Error("Certificate API endpoint not found (404). Open the portal via the unified gateway (http://127.0.0.1:8080 locally or your Render gateway URL).");
+    }
     if (response.status === 413) {
       throw new Error(data?.error || "The uploaded Excel file is too large.");
     }

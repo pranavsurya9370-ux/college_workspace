@@ -28,6 +28,7 @@ def create_app(config_class=Config) -> Flask:
         reports_bp,
         certificate_bp,
         settings_bp,
+        users_bp,
     )
 
     app.register_blueprint(auth_bp)
@@ -39,6 +40,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(reports_bp)
     app.register_blueprint(certificate_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(users_bp)
 
     register_error_handlers(app)
 

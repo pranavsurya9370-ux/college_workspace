@@ -16,19 +16,11 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if ($BuildFrontends -or -not (Test-Path "$Root\Event_management\frontend\dist\index.html")) {
-  Write-Host "[1/2] Building Event Manager frontend..." -ForegroundColor Cyan
+  Write-Host "[1/1] Building Unified Event Manager + Certificate Automation frontend..." -ForegroundColor Cyan
   Push-Location "$Root\Event_management\frontend"
-  $env:VITE_BASE_PATH = "/modules/events/"
+  $env:VITE_BASE_PATH = "/"
   $env:VITE_API_BASE_URL = "/api"
-  npm run build
-  Pop-Location
-}
-
-if ($BuildFrontends -or -not (Test-Path "$Root\certificate-automation\frontend\dist\index.html")) {
-  Write-Host "[2/2] Building Certificate Automation frontend..." -ForegroundColor Cyan
-  Push-Location "$Root\certificate-automation\frontend"
-  $env:VITE_BASE_PATH = "/modules/certificates/"
-  $env:VITE_API_BASE = "/api/ca"
+  $env:VITE_CERT_API_BASE_URL = "/api/ca"
   npm run build
   Pop-Location
 }

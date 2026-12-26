@@ -25,6 +25,9 @@ def get_dashboard():
         Registration.status.in_(["Pending", "Approved"])
     ).count()
     pending_registrations = Registration.query.filter_by(status="Pending").count()
+    total_attended = Registration.query.filter_by(
+        status="Approved", attendance_status="Present"
+    ).count()
 
     # Count distinct registered students by email + registered student accounts
     registered_student_emails = {
@@ -71,6 +74,7 @@ def get_dashboard():
                 "completed_events": completed_events_count,
                 "total_registrations": total_registrations,
                 "pending_registrations": pending_registrations,
+                "total_attended": total_attended,
                 "total_students": total_students,
                 "open_for_registration": open_for_reg_count,
             },

@@ -1,5 +1,5 @@
 import re
-from flask import Blueprint, jsonify, send_file
+from flask import Blueprint, jsonify, request, send_file
 from app.extensions import db
 from app.models.event import Event
 from app.models.registration import Registration
@@ -14,8 +14,16 @@ def _safe_filename(text: str) -> str:
     return cleaned.strip("_")[:60] or "event"
 
 
-def _get_eligible_regs(event: Event) -> list:
+def _get_eligible_regs(event: Event, mode: str = "eligible") -> list:
+    if mode == "all":
+        return (
+            event.registrations.filter(Registration.status.in_(["Pending", "Approved"]))
+            .order_by(Registration.student_name.asc())
+            .all()
+        )
     all_approved = event.registrations.filter_by(status="Approved").order_by(Registration.student_name.asc()).all()
+    if mode == "approved":
+        return all_approved
     if event.certificate_requires_attendance:
         return [r for r in all_approved if r.attendance_status == "Present"]
     return all_approved
@@ -51,12 +59,20 @@ def get_eligible_participants(event_id: int):
     if not event:
         return jsonify({"error": "Event not found."}), 404
 
-    eligible = _get_eligible_regs(event)
-    rule = (
-        "Approved registration AND Present attendance"
-        if event.certificate_requires_attendance
-        else "Approved registration"
-    )
+    mode = (request.args.get("mode") or "eligible").strip().lower()
+    if mode not in {"eligible", "approved", "all"}:
+        mode = "eligible"
+    eligible = _get_eligible_regs(event, mode=mode)
+    if mode == "all":
+        rule = "All registered participants (Pending & Approved)"
+    elif mode == "approved":
+        rule = "All Approved registrations"
+    else:
+        rule = (
+            "Approved registration AND Present attendance"
+            if event.certificate_requires_attendance
+            else "Approved registration"
+        )
 
     return jsonify(
         {

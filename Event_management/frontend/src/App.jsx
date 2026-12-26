@@ -11,6 +11,7 @@ import SetupAdminPage from './pages/auth/SetupAdminPage'
 import StudentEventsPage from './pages/student/StudentEventsPage'
 import StudentEventDetailPage from './pages/student/StudentEventDetailPage'
 import StudentMyRegistrationsPage from './pages/student/StudentMyRegistrationsPage'
+import StudentMyCertificatesPage from './pages/student/StudentMyCertificatesPage'
 
 import DashboardPage from './pages/admin/DashboardPage'
 import EventsListPage from './pages/admin/EventsListPage'
@@ -20,7 +21,11 @@ import EventDetailPage from './pages/admin/EventDetailPage'
 import RegistrationsPage from './pages/admin/RegistrationsPage'
 import ParticipantsPage from './pages/admin/ParticipantsPage'
 import AttendancePage from './pages/admin/AttendancePage'
+import CertificatesPage from './pages/admin/CertificatesPage'
+import CertificateTemplatesPage from './pages/admin/CertificateTemplatesPage'
+import EmailHistoryPage from './pages/admin/EmailHistoryPage'
 import CoordinatorsPage from './pages/admin/CoordinatorsPage'
+import UsersPage from './pages/admin/UsersPage'
 import ReportsPage from './pages/admin/ReportsPage'
 import SettingsPage from './pages/admin/SettingsPage'
 
@@ -47,6 +52,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['student']}>
                     <StudentMyRegistrationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/my-certificates"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <StudentMyCertificatesPage />
                   </ProtectedRoute>
                 }
               />
@@ -117,6 +130,38 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={STAFF_ROLES}>
                     <AttendancePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/certificates"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <CertificatesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/certificate-templates"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <CertificateTemplatesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/email-history"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <EmailHistoryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <UsersPage />
                   </ProtectedRoute>
                 }
               />

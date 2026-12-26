@@ -7,6 +7,7 @@ from .dashboard import dashboard_bp
 from .reports import reports_bp
 from .certificate import certificate_bp
 from .settings import settings_bp
+from .users import users_bp
 
 __all__ = [
     "auth_bp",
@@ -18,4 +19,5 @@ __all__ = [
     "reports_bp",
     "certificate_bp",
     "settings_bp",
+    "users_bp",
 ]

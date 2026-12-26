@@ -125,6 +125,8 @@ def _is_admin_only_route(method: str, path: str) -> bool:
         return True
     if method in {"POST", "DELETE"} and path.startswith("/api/settings/signatories/") and path.endswith("/signature"):
         return True
+    if method in {"POST", "DELETE"} and path in {"/api/settings/logo", "/api/settings/background"}:
+        return True
     return False
 
 

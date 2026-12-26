@@ -140,8 +140,13 @@ def serve_certificates_module(subpath: str):
 
 @app.route("/", defaults={"subpath": ""})
 @app.route("/<path:subpath>")
-def serve_shell(subpath: str):
-    return _serve_spa(SHELL_STATIC_DIR, subpath, "Portal shell static files not found.")
+def serve_unified_app(subpath: str):
+    # Serve the single unified native Event Manager + Certificate Automation React 18 SPA
+    return _serve_spa(
+        EVENTS_DIST_DIR,
+        subpath,
+        "Unified frontend build not found. Run npm run build in Event_management/frontend.",
+    )
 
 
 if __name__ == "__main__":

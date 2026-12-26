@@ -38,12 +38,20 @@ export default function StudentLayout({ children }) {
               Events
             </NavLink>
             {user && !isStaff && (
-              <NavLink
-                to="/my-registrations"
-                className={({ isActive }) => `student-nav-link ${isActive ? 'active' : ''}`}
-              >
-                My Registrations
-              </NavLink>
+              <>
+                <NavLink
+                  to="/my-registrations"
+                  className={({ isActive }) => `student-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  My Registrations
+                </NavLink>
+                <NavLink
+                  to="/my-certificates"
+                  className={({ isActive }) => `student-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  My Certificates
+                </NavLink>
+              </>
             )}
             {isStaff && (
               <Link to="/admin/dashboard" className="btn btn-secondary btn-sm" style={{ marginLeft: 4 }}>

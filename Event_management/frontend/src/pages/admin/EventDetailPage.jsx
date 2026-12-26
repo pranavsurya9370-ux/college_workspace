@@ -4,6 +4,7 @@ import { ArrowLeft, Download, Edit, Trash2, Users, CheckSquare, Award, Copy, Che
 import AdminLayout from '../../layouts/AdminLayout'
 import StatusBadge from '../../components/StatusBadge'
 import ConfirmModal from '../../components/ConfirmModal'
+import EventCertificatesSection from '../../components/EventCertificatesSection'
 import { ErrorAlert, LoadingState } from '../../components/States'
 import { useToast } from '../../context/ToastContext'
 import { apiDownload, apiRequest, resolvePosterUrl } from '../../services/api'
@@ -127,19 +128,9 @@ export default function EventDetailPage() {
               <p className="page-subtitle">Organized by {event.organizer}</p>
             </div>
             <div className="header-actions">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  if (window.self !== window.top) {
-                    window.parent.postMessage({ type: 'erp:open-certificates', eventId: event.id }, window.location.origin)
-                  } else {
-                    window.open(`/modules/certificates/?import_event=${event.id}`, '_self')
-                  }
-                }}
-              >
-                <Award size={14} /> Send to Certificates
-              </button>
+              <a href="#event-certificates" className="btn btn-primary btn-sm">
+                <Award size={14} /> Certificates
+              </a>
               <Link to={`/admin/events/${event.id}/edit`} className="btn btn-secondary btn-sm">
                 <Edit size={14} /> Edit Event
               </Link>
@@ -330,6 +321,10 @@ export default function EventDetailPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div id="event-certificates">
+            <EventCertificatesSection event={event} />
           </div>
         </div>
       )}

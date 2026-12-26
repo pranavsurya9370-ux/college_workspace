@@ -12,6 +12,10 @@ import {
   Menu,
   UserCheck,
   ExternalLink,
+  Award,
+  FileText,
+  Mail,
+  ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useConfig } from '../context/ConfigContext'
@@ -25,7 +29,11 @@ const PAGE_TITLES = [
   { prefix: '/admin/registrations', title: 'Registrations' },
   { prefix: '/admin/participants', title: 'Participants' },
   { prefix: '/admin/attendance', title: 'Attendance' },
+  { prefix: '/admin/certificates', title: 'Certificates' },
+  { prefix: '/admin/certificate-templates', title: 'Certificate Templates' },
+  { prefix: '/admin/email-history', title: 'Email History' },
   { prefix: '/admin/coordinators', title: 'Event Coordinators' },
+  { prefix: '/admin/users', title: 'User Management' },
   { prefix: '/admin/reports', title: 'Reports & History' },
   { prefix: '/admin/settings', title: 'Settings' },
 ]
@@ -51,11 +59,14 @@ export default function AdminLayout({ children, titleOverride }) {
   const navItems = [
     { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/admin/events', label: 'Events', icon: CalendarDays },
-    { to: '/admin/registrations', label: 'Registrations', icon: ClipboardList },
     { to: '/admin/participants', label: 'Participants', icon: Users },
+    { to: '/admin/registrations', label: 'Registrations', icon: ClipboardList },
     { to: '/admin/attendance', label: 'Attendance', icon: CheckSquare },
-    { to: '/admin/coordinators', label: 'Coordinators', icon: UserCheck },
+    { to: '/admin/certificates', label: 'Certificates', icon: Award },
+    { to: '/admin/certificate-templates', label: 'Certificate Templates', icon: FileText },
+    { to: '/admin/email-history', label: 'Email History', icon: Mail },
     { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+    { to: '/admin/users', label: user?.role === 'admin' ? 'User Management' : 'Coordinators', icon: user?.role === 'admin' ? ShieldCheck : UserCheck, altTo: '/admin/coordinators' },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ]
 
@@ -81,10 +92,11 @@ export default function AdminLayout({ children, titleOverride }) {
           <div className="sidebar-section-label">Administration</div>
           {navItems.map((item) => {
             const Icon = item.icon
+            const target = user?.role !== 'admin' && item.altTo ? item.altTo : item.to
             return (
               <NavLink
                 key={item.to}
-                to={item.to}
+                to={target}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                 onClick={() => setSidebarOpen(false)}
               >

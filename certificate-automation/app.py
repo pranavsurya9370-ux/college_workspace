@@ -16,8 +16,10 @@ from openpyxl import Workbook, load_workbook
 
 import app_config
 import auth_middleware
+import certificate_service
 import email_distribution
 import event_manager_bridge
+import universal_import
 from email_service import email_credentials_configured
 
 app = Flask(__name__)
@@ -404,7 +406,21 @@ def save_template_settings():
         TEMPLATE_SETTINGS_FILE,
         DEFAULT_TEMPLATE_SETTINGS,
     )
-    optional_keys = {"foundation_name", "established_year"}
+    optional_keys = {
+        "foundation_name",
+        "established_year",
+        "primary_color",
+        "border_color",
+        "text_color",
+        "bg_color",
+        "font_family",
+        "heading_size",
+        "name_size",
+        "text_align",
+        "border_style",
+        "logo_filename",
+        "background_filename",
+    }
     cleaned = {}
 
     for key in DEFAULT_TEMPLATE_SETTINGS:
@@ -421,7 +437,7 @@ def save_template_settings():
 
         value = value.strip()
 
-        if not value:
+        if not value and key != "background_filename":
             return jsonify({
                 "error": f"{key.replace('_', ' ').title()} cannot be empty."
             }), 400
@@ -1467,6 +1483,11 @@ def list_event_manager_events():
         return jsonify({"error": str(error)}), error.status_code
 
 
+@app.route("/api/integrations/event-manager/events/<int:event_id>/batch", methods=["GET"])
+def get_event_manager_batch_status(event_id):
+    return jsonify(email_distribution.get_event_manager_batch(event_id, DISTRIBUTION_DB_PATH))
+
+
 @app.route("/api/integrations/event-manager/import", methods=["POST"])
 def import_from_event_manager():
     data = request.get_json(silent=True) or {}
@@ -1475,13 +1496,26 @@ def import_from_event_manager():
     except (TypeError, ValueError):
         return jsonify({"error": "A valid numeric event_id is required."}), 400
 
+    eligibility_mode = str(data.get("eligibility_mode") or "eligible").strip().lower()
+    if eligibility_mode not in {"eligible", "approved", "all"}:
+        eligibility_mode = "eligible"
+    selected_reg_ids = data.get("registration_ids")
+    selected_reg_set = None
+    if isinstance(selected_reg_ids, list) and selected_reg_ids:
+        selected_reg_set = {str(x) for x in selected_reg_ids}
+
     try:
-        payload = event_manager_bridge.fetch_eligible_participants(event_id)
+        payload = event_manager_bridge.fetch_eligible_participants(event_id, mode=eligibility_mode)
     except event_manager_bridge.BridgeError as error:
         return jsonify({"error": str(error)}), error.status_code
 
     event_info = payload.get("event") or {}
     participants = payload.get("participants") or []
+    if selected_reg_set is not None:
+        participants = [p for p in participants if str(p.get("registration_id")) in selected_reg_set]
+    if not participants:
+        return jsonify({"error": "No matching participants selected or eligible for import."}), 400
+
     mapped_students = event_manager_bridge.map_participants_for_certificate_batch(
         event_info,
         participants,
@@ -1500,6 +1534,9 @@ def import_from_event_manager():
     except email_distribution.DistributionError as error:
         return jsonify({"error": str(error)}), error.status_code
 
+    batch_state = email_distribution.get_event_manager_batch(event_id, DISTRIBUTION_DB_PATH)
+    result["students"] = batch_state["students"]
+
     app.logger.info(
         "Event Manager sync completed: event_id=%s imported=%s skipped=%s invalid=%s by=%s",
         event_id,
@@ -1510,7 +1547,7 @@ def import_from_event_manager():
     )
     return jsonify({
         "message": (
-            f"Imported {result['imported_count']} new eligible participant(s)"
+            f"Imported {result['imported_count']} new participant(s)"
             + (
                 f", skipped {result['skipped_existing_count']} existing record(s)"
                 if result["skipped_existing_count"]
@@ -1520,6 +1557,244 @@ def import_from_event_manager():
         ),
         **result,
     })
+
+
+# --------------------------------------------------
+# UNIVERSAL EXCEL / CSV IMPORT WIZARD (MULTI-FILE, MAPPING, VALIDATION)
+# --------------------------------------------------
+
+@app.route("/api/import/stage", methods=["POST"])
+def stage_import_files():
+    files = request.files.getlist("files") or request.files.getlist("file")
+    if not files:
+        return jsonify({"error": "Please select one or more .xlsx or .csv files."}), 400
+
+    staged = []
+    errors = []
+    for file in files:
+        try:
+            info = universal_import.stage_uploaded_file(file.filename, file.read())
+            staged.append(info)
+        except universal_import.ImportErrorBase as exc:
+            errors.append({"filename": file.filename or "file", "error": str(exc)})
+
+    if not staged:
+        return jsonify({
+            "error": errors[0]["error"] if errors else "No valid files uploaded.",
+            "file_errors": errors,
+        }), 400
+
+    return jsonify({"files": staged, "file_errors": errors})
+
+
+@app.route("/api/import/inspect", methods=["POST"])
+def inspect_import_sheet():
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "").strip()
+    sheet_name = data.get("sheet_name") or None
+    header_row = data.get("header_row_number")
+    hdr_idx = int(header_row) - 1 if header_row not in (None, "") else None
+    try:
+        result = universal_import.inspect_sheet(token, sheet_name=sheet_name, header_row_index=hdr_idx)
+        return jsonify(result)
+    except universal_import.ImportErrorBase as exc:
+        return jsonify({"error": str(exc)}), exc.status_code
+
+
+@app.route("/api/import/validate", methods=["POST"])
+def validate_import_records():
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "").strip()
+    sheet_name = data.get("sheet_name") or None
+    header_row_number = int(data.get("header_row_number") or 1)
+    mapping = data.get("mapping") or {}
+    custom_placeholders = data.get("custom_placeholders") or []
+    try:
+        result = universal_import.extract_and_validate_records(
+            token=token,
+            sheet_name=sheet_name,
+            header_row_number=header_row_number,
+            mapping=mapping,
+            custom_placeholders=custom_placeholders,
+        )
+        return jsonify(result)
+    except universal_import.ImportErrorBase as exc:
+        return jsonify({"error": str(exc)}), exc.status_code
+
+
+@app.route("/api/import/commit", methods=["POST"])
+def commit_import_batch():
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "").strip()
+    batch_name = str(data.get("batch_name") or "").strip() or "Imported Batch"
+    records = data.get("records") or []
+    if not isinstance(records, list) or not records:
+        return jsonify({"error": "No records provided to import."}), 400
+
+    cleaned_students = []
+    for idx, rec in enumerate(records, start=1):
+        if not isinstance(rec, dict):
+            continue
+        name = str(rec.get("name") or "").strip()
+        email = str(rec.get("email") or "").strip()
+        course = str(rec.get("course") or "").strip()
+        details = rec.get("certificate_details") if isinstance(rec.get("certificate_details"), dict) else {}
+        validation_error = ""
+        if not name:
+            validation_error = "Student name is required."
+        elif email and not _EMAIL_ADDRESS_PATTERN.fullmatch(email):
+            validation_error = "Invalid student email address."
+        # Keep only allowed keys in certificate_details
+        safe_details = {
+            k: str(v or "").strip()
+            for k, v in details.items()
+            if k in email_distribution._CERTIFICATE_DETAIL_KEYS and str(v or "").strip()
+        }
+        cleaned_students.append({
+            "name": name,
+            "original_name": name,
+            "email": email,
+            "course": course,
+            "certificate_details": safe_details,
+            "source_row": int(rec.get("source_row") or idx),
+            "validation_error": validation_error,
+        })
+
+    if not cleaned_students:
+        return jsonify({"error": "No valid participant rows to save."}), 400
+
+    try:
+        saved = email_distribution.create_student_list(
+            cleaned_students,
+            batch_name,
+            "",
+            DISTRIBUTION_DB_PATH,
+            list_id=uuid.uuid4().hex,
+            source_hash="",  # Always create a new unique batch ID (never overwrite!)
+        )
+    except email_distribution.DistributionError as error:
+        return jsonify({"error": str(error)}), error.status_code
+
+    if token:
+        universal_import.delete_staged(token)
+
+    return jsonify({
+        "message": f"Saved batch '{batch_name}' with {len(saved['students'])} participant(s).",
+        "total_students": len(saved["students"]),
+        "list": saved["list"],
+        "students": saved["students"],
+    }), 201
+
+
+# --------------------------------------------------
+# BATCH RENAME, LIVE PREVIEW & LOGO/BACKGROUND ASSETS
+# --------------------------------------------------
+
+@app.route("/api/student-lists/<list_id>/rename", methods=["PUT"])
+def rename_student_list_endpoint(list_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        result = email_distribution.rename_student_list(
+            list_id,
+            data.get("name"),
+            DISTRIBUTION_DB_PATH,
+        )
+        return jsonify({"message": "Batch renamed.", **result})
+    except email_distribution.DistributionError as error:
+        return jsonify({"error": str(error)}), error.status_code
+
+
+@app.route("/api/student-lists/<list_id>/students/<student_id>/preview", methods=["GET"])
+def preview_student_certificate_html(list_id, student_id):
+    try:
+        roster = email_distribution.get_students(DISTRIBUTION_DB_PATH, list_id, include_inactive=True)
+        student = next((s for s in roster["students"] if s["id"] == student_id), None)
+        if not student:
+            return jsonify({"error": "Student not found in this batch."}), 404
+        settings, signatories = get_certificate_configuration()
+        html = certificate_service.render_certificate_html(
+            student,
+            student["certificate_id"],
+            settings,
+            signatories,
+            inline_assets=True,
+        )
+        return jsonify({"html": html, "certificate_id": student["certificate_id"]})
+    except Exception as exc:
+        app.logger.exception("Preview render failed")
+        return jsonify({"error": str(exc) or "Could not render certificate preview."}), 500
+
+
+@app.route("/api/settings/template/preview", methods=["POST"])
+def preview_template_draft_html():
+    data = request.get_json(silent=True) or {}
+    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    signatories = data.get("signatories") if isinstance(data.get("signatories"), list) else load_signatories()
+    sample_student = data.get("student") if isinstance(data.get("student"), dict) else {
+        "name": "Sample Participant",
+        "course": settings.get("default_course") or "Sample Course",
+        "certificate_details": {"event_name": "Annual Technical Workshop"},
+    }
+    try:
+        html = certificate_service.render_certificate_html(
+            sample_student,
+            "CERT-PREVIEW",
+            settings,
+            signatories,
+            inline_assets=True,
+        )
+        return jsonify({"html": html})
+    except Exception as exc:
+        return jsonify({"error": str(exc) or "Preview failed."}), 500
+
+
+def _save_template_image(file_key: str, prefix: str, setting_key: str):
+    if file_key not in request.files:
+        return jsonify({"error": "Please select an image file."}), 400
+    file = request.files[file_key]
+    if not file.filename:
+        return jsonify({"error": "No file selected."}), 400
+    ext = Path(secure_filename(file.filename)).suffix.lower()
+    if ext not in ALLOWED_SIGNATURE_EXTENSIONS:
+        return jsonify({"error": "Only PNG, JPG, and JPEG images are allowed."}), 400
+    image_data = file.stream.read(MAX_SIGNATURE_SIZE * 2 + 1)
+    if not image_data or len(image_data) > MAX_SIGNATURE_SIZE * 2:
+        return jsonify({"error": "Image must be between 1 byte and 4 MB."}), 400
+    valid_png = ext == ".png" and image_data.startswith(b"\x89PNG\r\n\x1a\n")
+    valid_jpeg = ext in {".jpg", ".jpeg"} and image_data.startswith(b"\xff\xd8\xff")
+    if not (valid_png or valid_jpeg):
+        return jsonify({"error": "File content does not match its image extension."}), 400
+
+    filename = f"{prefix}_{uuid.uuid4().hex[:10]}{ext}"
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    target = ASSETS_DIR / filename
+    target.write_bytes(image_data)
+
+    settings = load_json_settings(TEMPLATE_SETTINGS_FILE, DEFAULT_TEMPLATE_SETTINGS)
+    settings[setting_key] = filename
+    save_json_settings(TEMPLATE_SETTINGS_FILE, settings)
+    return jsonify({"message": "Image uploaded.", "filename": filename, "settings": settings})
+
+
+@app.route("/api/settings/logo", methods=["POST"])
+def upload_college_logo():
+    return _save_template_image("logo", "logo", "logo_filename")
+
+
+@app.route("/api/settings/background", methods=["POST"])
+def upload_template_background():
+    return _save_template_image("background", "bg", "background_filename")
+
+
+@app.route("/api/settings/background", methods=["DELETE"])
+def delete_template_background():
+    settings = load_json_settings(TEMPLATE_SETTINGS_FILE, DEFAULT_TEMPLATE_SETTINGS)
+    old_name = Path(str(settings.get("background_filename") or "")).name
+    settings["background_filename"] = ""
+    save_json_settings(TEMPLATE_SETTINGS_FILE, settings)
+    if old_name and old_name.startswith("bg_"):
+        (ASSETS_DIR / old_name).unlink(missing_ok=True)
+    return jsonify({"message": "Background image removed.", "settings": settings})
 
 
 # --------------------------------------------------

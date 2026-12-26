@@ -52,9 +52,9 @@ server {
         try_files $uri $uri/ /modules/certificates/index.html;
     }
 
-    # Unified College ERP Shell
+    # Unified native Event Manager + Certificate Automation SPA
     location / {
-        root /usr/share/nginx/shell;
+        root /usr/share/nginx/events;
         index index.html;
         try_files $uri $uri/ /index.html;
     }

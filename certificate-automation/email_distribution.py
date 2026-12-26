@@ -52,6 +52,7 @@ _CERTIFICATE_DETAIL_KEYS = {
     "department",
     "academic_year",
     "venue",
+    "custom_fields_json",
 }
 
 
@@ -2546,5 +2547,60 @@ def sync_event_manager_batch(
         "total_eligible": len(students or []),
         "reused_batch": bool(existing_list),
     }
+
+
+def rename_student_list(list_id, new_name, database_path=DATABASE_PATH):
+    cleaned = str(new_name or "").strip()
+    if not cleaned:
+        raise DistributionError("Batch name cannot be empty.")
+    if len(cleaned) > 150:
+        raise DistributionError("Batch name must be 150 characters or fewer.")
+    initialize_database(database_path)
+    with _database(database_path) as connection:
+        row = connection.execute(
+            "SELECT id FROM student_lists WHERE id = ? AND deleted_at IS NULL",
+            (list_id,),
+        ).fetchone()
+        if not row:
+            raise DistributionError("Student list not found.", 404)
+        connection.execute(
+            "UPDATE student_lists SET filename = ? WHERE id = ?",
+            (cleaned, list_id),
+        )
+    batch_list = next(
+        item
+        for item in get_student_lists(database_path)["lists"]
+        if item["id"] == list_id
+    )
+    return {"list": batch_list}
+
+
+def get_event_manager_batch(event_id, database_path=DATABASE_PATH):
+    """Return the Certificate Automation batch synced for an Event Manager event, if any."""
+    try:
+        event_id_int = int(event_id)
+    except (TypeError, ValueError):
+        return {"list": None, "students": []}
+    source_key = f"event-manager-event:{event_id_int}"
+    initialize_database(database_path)
+    with _database(database_path) as connection:
+        row = connection.execute(
+            """
+            SELECT id FROM student_lists
+            WHERE source_hash = ? AND deleted_at IS NULL
+            ORDER BY uploaded_at DESC LIMIT 1
+            """,
+            (source_key,),
+        ).fetchone()
+    if not row:
+        return {"list": None, "students": []}
+    list_id = row["id"]
+    batch_list = next(
+        (item for item in get_student_lists(database_path)["lists"] if item["id"] == list_id),
+        None,
+    )
+    roster = get_students(database_path, list_id, include_inactive=False)
+    return {"list": batch_list, "students": roster["students"]}
+
 
 

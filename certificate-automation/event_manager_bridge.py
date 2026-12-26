@@ -86,10 +86,12 @@ def fetch_event_manager_events() -> dict:
     return _request_json("/api/certificate/events")
 
 
-def fetch_eligible_participants(event_id: int) -> dict:
+def fetch_eligible_participants(event_id: int, mode: str = "eligible") -> dict:
     if not isinstance(event_id, int) or event_id <= 0:
         raise BridgeError("A valid positive event ID is required.", 400)
-    return _request_json(f"/api/certificate/events/{event_id}/eligible")
+    safe_mode = mode if mode in {"eligible", "approved", "all"} else "eligible"
+    suffix = f"?mode={safe_mode}" if safe_mode != "eligible" else ""
+    return _request_json(f"/api/certificate/events/{event_id}/eligible{suffix}")
 
 
 def map_participants_for_certificate_batch(event_info: dict, participants: list) -> list[dict]:

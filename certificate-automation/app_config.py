@@ -134,6 +134,18 @@ DEFAULT_TEMPLATE_SETTINGS = {
     "organization_name": "GCOERC, Nashik",
     "default_course": "Course",
     "certificate_date": date.today().isoformat(),
+    # Visual styling customization (persisted in config/template_settings.json)
+    "primary_color": "#1b557f",
+    "border_color": "#1f5d91",
+    "text_color": "#222222",
+    "bg_color": "#ffffff",
+    "font_family": 'Georgia, "Times New Roman", serif',
+    "heading_size": "11mm",
+    "name_size": "8mm",
+    "text_align": "center",
+    "border_style": "solid",
+    "logo_filename": "college_logo.jpg",
+    "background_filename": "",
 }
 
 

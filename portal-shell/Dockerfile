@@ -1,11 +1,12 @@
-# Multi-stage build for the Unified College ERP Gateway + all 3 frontends
+# Multi-stage build for the Unified Native College Event Manager + Certificate Automation app
 FROM node:20-alpine AS events-builder
 WORKDIR /build
 COPY Event_management/frontend/package*.json ./
 RUN npm ci
 COPY Event_management/frontend/ ./
-ENV VITE_BASE_PATH=/modules/events/
+ENV VITE_BASE_PATH=/
 ENV VITE_API_BASE_URL=/api
+ENV VITE_CERT_API_BASE_URL=/api/ca
 RUN npm run build
 
 FROM node:20-alpine AS certs-builder

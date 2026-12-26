@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, CalendarDays, Users, BarChart3, CheckSquare } from 'lucide-react'
+import { Plus, CalendarDays, Users, BarChart3, CheckSquare, Award, Mail, FileSpreadsheet } from 'lucide-react'
 import AdminLayout from '../../layouts/AdminLayout'
 import StatusBadge from '../../components/StatusBadge'
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/States'
 import { apiRequest } from '../../services/api'
+import { certRequest } from '../../services/certApi'
 import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export default function DashboardPage() {
   const [data, setData] = useState(null)
+  const [certStats, setCertStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -16,8 +18,16 @@ export default function DashboardPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await apiRequest('/dashboard')
-      setData(res)
+      const [emRes, caRes] = await Promise.allSettled([
+        apiRequest('/dashboard'),
+        certRequest('/stats'),
+      ])
+      if (emRes.status === 'fulfilled') {
+        setData(emRes.value)
+      } else {
+        throw emRes.reason
+      }
+      setCertStats(caRes.status === 'fulfilled' ? caRes.value : null)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -76,13 +86,27 @@ export default function DashboardPage() {
                 <div className="stat-hint">{stats.pending_registrations} pending approval</div>
               )}
             </div>
+            <div className="stat-card stat-info">
+              <div className="stat-label">Attended Participants</div>
+              <div className="stat-value">{stats.total_attended ?? 0}</div>
+            </div>
             <div className="stat-card">
-              <div className="stat-label">Total Students</div>
-              <div className="stat-value">{stats.total_students}</div>
+              <div className="stat-label">Certificates Generated</div>
+              <div className="stat-value">{certStats ? certStats.generated : '—'}</div>
+            </div>
+            <div className="stat-card stat-success">
+              <div className="stat-label">Certificates Sent</div>
+              <div className="stat-value">{certStats ? certStats.sent : '—'}</div>
             </div>
             <div className="stat-card stat-warning">
-              <div className="stat-label">Open for Registration</div>
-              <div className="stat-value">{stats.open_for_registration}</div>
+              <div className="stat-label">Pending Certificates</div>
+              <div className="stat-value">{certStats ? certStats.pending : '—'}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Failed Emails</div>
+              <div className="stat-value" style={certStats?.failed > 0 ? { color: 'var(--color-danger)' } : undefined}>
+                {certStats ? certStats.failed : '—'}
+              </div>
             </div>
           </div>
 
@@ -98,11 +122,17 @@ export default function DashboardPage() {
                 <Link to="/admin/events" className="btn btn-secondary btn-sm">
                   <CalendarDays size={14} /> Manage Events
                 </Link>
-                <Link to="/admin/registrations" className="btn btn-secondary btn-sm">
-                  <Users size={14} /> Review Registrations
-                </Link>
                 <Link to="/admin/attendance" className="btn btn-secondary btn-sm">
                   <CheckSquare size={14} /> Mark Attendance
+                </Link>
+                <Link to="/admin/certificates" className="btn btn-secondary btn-sm">
+                  <Award size={14} /> Certificates
+                </Link>
+                <Link to="/admin/certificates?tab=excel-import" className="btn btn-secondary btn-sm">
+                  <FileSpreadsheet size={14} /> Import Excel / CSV
+                </Link>
+                <Link to="/admin/email-history" className="btn btn-secondary btn-sm">
+                  <Mail size={14} /> Email History
                 </Link>
                 <Link to="/admin/reports" className="btn btn-secondary btn-sm">
                   <BarChart3 size={14} /> View Reports
@@ -189,47 +219,81 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">Recent Registrations</h3>
-              <Link to="/admin/registrations" style={{ fontSize: 12.5 }}>View all</Link>
-            </div>
-            <div className="card-body-flush">
-              {data.recent_registrations.length === 0 ? (
-                <EmptyState title="No registrations yet" description="Student event registrations will appear here." />
-              ) : (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Student</th>
-                        <th>PRN</th>
-                        <th>Department</th>
-                        <th>Event</th>
-                        <th>Registered</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.recent_registrations.map((reg) => (
-                        <tr key={reg.id}>
-                          <td>
-                            <div className="cell-primary">{reg.student_name}</div>
-                            <div className="cell-sub">{reg.student_email}</div>
-                          </td>
-                          <td>{reg.prn}</td>
-                          <td>{reg.department}</td>
-                          <td>
-                            <Link to={`/admin/events/${reg.event_id}`}>{reg.event?.title || `Event #${reg.event_id}`}</Link>
-                          </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(reg.registered_at)}</td>
-                          <td><StatusBadge status={reg.status} /></td>
+          <div className="grid-2">
+            <div className="card">
+              <div className="card-header">
+                <h3 className="card-title">Recent Registrations</h3>
+                <Link to="/admin/registrations" style={{ fontSize: 12.5 }}>View all</Link>
+              </div>
+              <div className="card-body-flush">
+                {data.recent_registrations.length === 0 ? (
+                  <EmptyState title="No registrations yet" description="Student event registrations will appear here." />
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Student</th>
+                          <th>Event</th>
+                          <th>Registered</th>
+                          <th>Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      </thead>
+                      <tbody>
+                        {data.recent_registrations.map((reg) => (
+                          <tr key={reg.id}>
+                            <td>
+                              <div className="cell-primary">{reg.student_name}</div>
+                              <div className="cell-sub">{reg.prn} &middot; {reg.department}</div>
+                            </td>
+                            <td>
+                              <Link to={`/admin/events/${reg.event_id}`}>{reg.event?.title || `Event #${reg.event_id}`}</Link>
+                            </td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(reg.registered_at)}</td>
+                            <td><StatusBadge status={reg.status} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="card-header">
+                <h3 className="card-title">Recent Certificate Activity</h3>
+                <Link to="/admin/email-history" style={{ fontSize: 12.5 }}>Email history</Link>
+              </div>
+              <div className="card-body-flush">
+                {!certStats || (certStats.recent_history || []).length === 0 ? (
+                  <EmptyState title="No certificate activity yet" description="Sent and failed certificate deliveries will appear here." />
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Participant</th>
+                          <th>Certificate ID</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {certStats.recent_history.map((h) => (
+                          <tr key={h.id}>
+                            <td>
+                              <div className="cell-primary">{h.student_name}</div>
+                              <div className="cell-sub">{h.event_name || h.course_name || h.list_name}</div>
+                            </td>
+                            <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{h.certificate_id}</td>
+                            <td><StatusBadge status={h.status} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

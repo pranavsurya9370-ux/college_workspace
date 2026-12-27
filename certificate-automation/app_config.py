@@ -60,12 +60,19 @@ REPORT_FILE = Path(
     )
 )
 
+def _env_int(name, default):
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    return int(str(raw).strip())
+
+
 # --------------------------------------------------
 # RUNTIME & SECURITY SETTINGS
 # --------------------------------------------------
 
 FLASK_HOST = os.getenv("FLASK_HOST", "127.0.0.1")
-FLASK_PORT = int(os.getenv("FLASK_PORT", "5000"))
+FLASK_PORT = _env_int("FLASK_PORT", 5000)
 FLASK_DEBUG = os.getenv("FLASK_DEBUG", "false").strip().lower() in {
     "1",
     "true",
@@ -95,17 +102,17 @@ ENFORCE_RUNTIME_SECRETS = (
 )
 
 ALLOWED_EXCEL_EXTENSIONS = {".xlsx"}
-MAX_UPLOAD_MB = max(1, int(os.getenv("MAX_UPLOAD_MB", "32")))
+MAX_UPLOAD_MB = max(1, _env_int("MAX_UPLOAD_MB", 32))
 MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 ALLOWED_SIGNATURE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 MAX_SIGNATURE_SIZE_BYTES = (
-    max(1, int(os.getenv("MAX_SIGNATURE_MB", "2"))) * 1024 * 1024
+    max(1, _env_int("MAX_SIGNATURE_MB", 2)) * 1024 * 1024
 )
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
-SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
-SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "30"))
+SMTP_PORT = _env_int("SMTP_PORT", 465)
+SMTP_TIMEOUT = _env_int("SMTP_TIMEOUT", 30)
 
 # --------------------------------------------------
 # DEFAULT CERTIFICATE & SIGNATORY SETTINGS

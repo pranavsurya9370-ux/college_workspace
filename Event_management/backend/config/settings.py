@@ -10,6 +10,13 @@ load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    return int(str(raw).strip())
+
+
 def _normalize_db_url(raw_url: str | None) -> str:
     if not raw_url:
         instance_dir = BASE_DIR / "instance"
@@ -47,7 +54,7 @@ class Config:
     _raw_jwt = os.getenv("JWT_SECRET_KEY", "").strip()
     SECRET_KEY = _raw_secret if ENV == "production" else (_raw_secret or os.urandom(32).hex())
     JWT_SECRET_KEY = _raw_jwt if ENV == "production" else (_raw_jwt or SECRET_KEY)
-    JWT_EXPIRES_HOURS = int(os.getenv("JWT_EXPIRES_HOURS", "12"))
+    JWT_EXPIRES_HOURS = _env_int("JWT_EXPIRES_HOURS", 12)
 
     # Shared SSO cookie settings (works seamlessly alongside Authorization: Bearer)
     AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "college_erp_token").strip() or "college_erp_token"
@@ -66,7 +73,7 @@ class Config:
     CORS_ORIGINS = [origin.strip() for origin in cors_raw.split(",") if origin.strip()]
 
     UPLOAD_FOLDER = _resolve_upload_folder(os.getenv("UPLOAD_FOLDER", "uploads"))
-    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH_MB", "5")) * 1024 * 1024
+    MAX_CONTENT_LENGTH = max(1, _env_int("MAX_CONTENT_LENGTH_MB", 5)) * 1024 * 1024
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
     APP_NAME = os.getenv("APP_NAME", "Event Manager")

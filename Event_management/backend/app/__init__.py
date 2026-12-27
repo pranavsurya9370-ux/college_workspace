@@ -1,6 +1,7 @@
 from pathlib import Path
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
+from sqlalchemy import text
 from config import Config
 from app.extensions import db
 from app.utils.errors import register_error_handlers
@@ -76,7 +77,12 @@ def create_app(config_class=Config) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "event-manager-api"})
+        try:
+            db.session.execute(text("SELECT 1"))
+            return jsonify({"status": "ok", "service": "event-manager-api", "database": "ok"}), 200
+        except Exception:
+            app.logger.exception("Health check database probe failed")
+            return jsonify({"status": "error", "service": "event-manager-api", "database": "unavailable"}), 503
 
     # Serve built React frontend from the same origin when frontend/dist exists
     frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

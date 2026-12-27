@@ -5,9 +5,10 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
 
-# Load .env from project root first, then allow backend/.env to override
-load_dotenv(PROJECT_ROOT / ".env")
-load_dotenv(BASE_DIR / ".env", override=True)
+# Load local .env files for development only without ever overriding real
+# OS / Docker / Coolify runtime environment variables (backend/.env wins over project root .env).
+load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 
 def _env_int(name: str, default: int) -> int:

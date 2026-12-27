@@ -21,7 +21,19 @@ from app_config import (
     PDF_HISTORY_DIR,
     SIGNATURES_DIR,
     TEMPLATE_FILE,
+    UPLOADED_ASSETS_DIR,
 )
+
+
+def _resolve_template_asset(filename: str) -> Path | None:
+    safe_name = Path(str(filename or "")).name
+    if not safe_name or safe_name in {".", ".."}:
+        return None
+    for base in (UPLOADED_ASSETS_DIR, ASSETS_DIR):
+        candidate = (base / safe_name).resolve()
+        if candidate.parent == base.resolve() and candidate.is_file():
+            return candidate
+    return None
 
 FOUNDATION_NAME = DEFAULT_TEMPLATE_SETTINGS["foundation_name"]
 ESTABLISHED_YEAR = DEFAULT_TEMPLATE_SETTINGS["established_year"]
@@ -169,10 +181,8 @@ def render_certificate_html(student, certificate_id, settings, signatories, inli
 
     template_text = TEMPLATE_FILE.read_text(encoding="utf-8")
     logo_name = Path(str(merged_settings.get("logo_filename") or "college_logo.jpg")).name
-    logo_file = (ASSETS_DIR / logo_name).resolve()
-    if logo_file.parent != ASSETS_DIR.resolve() or not logo_file.is_file():
-        logo_file = ASSETS_DIR / "college_logo.jpg"
-    if not logo_file.is_file():
+    logo_file = _resolve_template_asset(logo_name) or _resolve_template_asset("college_logo.jpg")
+    if logo_file is None or not logo_file.is_file():
         raise FileNotFoundError(
             "The college logo required by the certificate is missing."
         )
@@ -207,8 +217,8 @@ def render_certificate_html(student, certificate_id, settings, signatories, inli
     bg_css = ""
     bg_name = Path(str(merged_settings.get("background_filename") or "")).name
     if bg_name:
-        bg_file = (ASSETS_DIR / bg_name).resolve()
-        if bg_file.parent == ASSETS_DIR.resolve() and bg_file.is_file():
+        bg_file = _resolve_template_asset(bg_name)
+        if bg_file is not None and bg_file.is_file():
             bg_uri = _file_to_data_uri(bg_file) if inline_assets else bg_file.as_uri()
             bg_css = f"background-image: url('{bg_uri}'); background-size: cover; background-position: center;"
 

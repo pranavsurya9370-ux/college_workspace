@@ -52,6 +52,7 @@ services:
     build:
       context: ./certificate-automation
       dockerfile: Dockerfile
+    shm_size: "256m"
     command: ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--worker-class", "gthread", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app:app"]
     environment:
       FLASK_ENV: production

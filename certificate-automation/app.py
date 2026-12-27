@@ -524,7 +524,14 @@ def certificate_template():
 
 @app.route("/api/certificate-assets/<path:filename>", methods=["GET"])
 def certificate_assets(filename):
-    return send_from_directory(str(ASSETS_DIR), filename)
+    safe_name = Path(filename).name
+    if not safe_name or safe_name != filename:
+        return jsonify({"error": "Asset not found."}), 404
+    uploaded_dir = app_config.UPLOADED_ASSETS_DIR.resolve()
+    uploaded_candidate = (uploaded_dir / safe_name).resolve()
+    if uploaded_candidate.parent == uploaded_dir and uploaded_candidate.is_file():
+        return send_from_directory(str(uploaded_dir), safe_name)
+    return send_from_directory(str(ASSETS_DIR), safe_name)
 
 
 # --------------------------------------------------
@@ -1800,8 +1807,9 @@ def _save_template_image(file_key: str, prefix: str, setting_key: str):
         return jsonify({"error": "File content does not match its image extension."}), 400
 
     filename = f"{prefix}_{uuid.uuid4().hex[:10]}{ext}"
-    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    target = ASSETS_DIR / filename
+    target_dir = app_config.UPLOADED_ASSETS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / filename
     target.write_bytes(image_data)
 
     settings = load_json_settings(TEMPLATE_SETTINGS_FILE, DEFAULT_TEMPLATE_SETTINGS)
@@ -1827,6 +1835,7 @@ def delete_template_background():
     settings["background_filename"] = ""
     save_json_settings(TEMPLATE_SETTINGS_FILE, settings)
     if old_name and old_name.startswith("bg_"):
+        (app_config.UPLOADED_ASSETS_DIR / old_name).unlink(missing_ok=True)
         (ASSETS_DIR / old_name).unlink(missing_ok=True)
     return jsonify({"message": "Background image removed.", "settings": settings})
 

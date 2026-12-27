@@ -45,6 +45,14 @@ DISTRIBUTION_DB_PATH = Path(
         str(DATA_DIR / "distribution.sqlite3"),
     )
 )
+# Store user-uploaded template assets (custom logo, background) inside the
+# persistent data directory so they survive Docker/Coolify redeploys.
+UPLOADED_ASSETS_DIR = Path(
+    os.getenv(
+        "CERTIFICATE_UPLOADED_ASSETS_DIR",
+        str(DISTRIBUTION_DB_PATH.parent / "template_assets"),
+    )
+)
 REPORT_FILE = Path(
     os.getenv(
         "CERTIFICATE_REPORT_FILE",

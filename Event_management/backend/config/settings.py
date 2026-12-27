@@ -56,7 +56,11 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = _normalize_db_url(os.getenv("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"pool_pre_ping": True, "connect_args": {"timeout": 30}}
+        if SQLALCHEMY_DATABASE_URI.startswith("sqlite:")
+        else {"pool_pre_ping": True}
+    )
 
     cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     CORS_ORIGINS = [origin.strip() for origin in cors_raw.split(",") if origin.strip()]

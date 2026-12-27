@@ -1,5 +1,6 @@
 # Multi-stage build for the Unified Native College Event Manager + Certificate Automation app
-FROM node:20-alpine AS events-builder
+# Uses Node 22 (required by Vite 8 in certificate-automation/frontend and supported by Vite 6)
+FROM node:22-alpine AS events-builder
 WORKDIR /build
 COPY Event_management/frontend/package*.json ./
 RUN npm ci
@@ -9,7 +10,7 @@ ENV VITE_API_BASE_URL=/api
 ENV VITE_CERT_API_BASE_URL=/api/ca
 RUN npm run build
 
-FROM node:20-alpine AS certs-builder
+FROM node:22-alpine AS certs-builder
 WORKDIR /build
 COPY certificate-automation/frontend/package*.json ./
 RUN npm ci

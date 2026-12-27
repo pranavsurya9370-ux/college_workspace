@@ -26,7 +26,7 @@ from openpyxl import load_workbook
 
 import app_config
 
-STAGING_DIR = app_config.DATA_DIR / "import_staging"
+STAGING_DIR = app_config.DISTRIBUTION_DB_PATH.parent / "import_staging"
 STAGING_TTL_SECONDS = 3600  # 1 hour
 
 SUPPORTED_EXTENSIONS = {".xlsx", ".csv"}

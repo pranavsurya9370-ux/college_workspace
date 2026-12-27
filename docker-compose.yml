@@ -16,18 +16,21 @@ services:
       dockerfile: Dockerfile
     environment:
       FLASK_ENV: production
+      ENFORCE_RUNTIME_SECRETS: "true"
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: 5001
       PORT: 5001
-      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required — set it in Coolify Environment Variables or root .env}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required — set the same value for both services}
+      # Use :- so Coolify's build phase (`--env-file /artifacts/build-time.env`) can build images
+      # without requiring runtime secrets. Event Manager strictly refuses to start at runtime if empty.
+      SECRET_KEY: ${SECRET_KEY:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
       JWT_EXPIRES_HOURS: ${JWT_EXPIRES_HOURS:-12}
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-college_erp_token}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       AUTH_COOKIE_SAMESITE: ${AUTH_COOKIE_SAMESITE:-Lax}
       DATABASE_URL: ${DATABASE_URL:-sqlite:///event_manager.db}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
-      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?CERTIFICATE_API_KEY is required — set the same value for both services}
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:-}
       CERTIFICATE_AUTOMATION_URL: http://certificate-automation:5002
     expose:
       - "5001"
@@ -51,15 +54,19 @@ services:
       dockerfile: Dockerfile
     command: ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--worker-class", "gthread", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app:app"]
     environment:
+      FLASK_ENV: production
+      ENFORCE_RUNTIME_SECRETS: "true"
       FLASK_HOST: 0.0.0.0
       FLASK_PORT: 5002
       PORT: 5002
       AUTH_REQUIRED: "true"
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required — set the same value for both services}
+      # Use :- so Coolify's build phase (`--env-file /artifacts/build-time.env`) succeeds without
+      # runtime secrets. Certificate Automation strictly refuses to start at runtime if empty.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-college_erp_token}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       EVENT_MANAGER_API_URL: http://event-manager:5001
-      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:?CERTIFICATE_API_KEY is required — set the same value for both services}
+      CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:-}
       CERTIFICATE_DISTRIBUTION_DB: /app/data/distribution.sqlite3
       STUDENT_LIST_FILES_DIR: /app/data/student_lists
       CERTIFICATE_REPORT_FILE: /app/data/email_report.csv

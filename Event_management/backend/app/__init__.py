@@ -6,9 +6,39 @@ from app.extensions import db
 from app.utils.errors import register_error_handlers
 
 
+def _validate_runtime_secrets(app: Flask) -> None:
+    """Fail closed at startup in production when required runtime secrets are missing."""
+    if app.config.get("TESTING"):
+        return
+    if not app.config.get("ENFORCE_RUNTIME_SECRETS", False):
+        return
+
+    missing = []
+    too_short = []
+    for key in ("SECRET_KEY", "JWT_SECRET_KEY", "CERTIFICATE_API_KEY"):
+        val = str(app.config.get(key) or "").strip()
+        if not val:
+            missing.append(key)
+        elif len(val) < 16:
+            too_short.append(key)
+
+    if missing or too_short:
+        parts = []
+        if missing:
+            parts.append(f"Missing required runtime secret(s): {', '.join(missing)}")
+        if too_short:
+            parts.append(f"Secret(s) must be at least 16 characters: {', '.join(too_short)}")
+        raise RuntimeError(
+            "Event Manager refused to start due to insecure runtime configuration. "
+            + "; ".join(parts)
+            + ". Set these as Runtime Environment Variables in Coolify or your root .env."
+        )
+
+
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
+    _validate_runtime_secrets(app)
 
     db.init_app(app)
     CORS(

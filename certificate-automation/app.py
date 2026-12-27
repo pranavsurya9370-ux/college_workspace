@@ -38,6 +38,40 @@ CORS(
     ],
 )
 
+def _validate_runtime_secrets() -> None:
+    """Fail closed at startup in production when required runtime secrets are missing."""
+    if not app_config.ENFORCE_RUNTIME_SECRETS:
+        return
+
+    missing = []
+    too_short = []
+    if app_config.AUTH_REQUIRED:
+        jwt_secret = (app_config.JWT_SECRET_KEY or "").strip()
+        if not jwt_secret:
+            missing.append("JWT_SECRET_KEY")
+        elif len(jwt_secret) < 16:
+            too_short.append("JWT_SECRET_KEY")
+    if app_config.EVENT_MANAGER_API_URL:
+        api_key = (app_config.CERTIFICATE_API_KEY or "").strip()
+        if not api_key:
+            missing.append("CERTIFICATE_API_KEY")
+        elif len(api_key) < 16:
+            too_short.append("CERTIFICATE_API_KEY")
+
+    if missing or too_short:
+        parts = []
+        if missing:
+            parts.append(f"Missing required runtime secret(s): {', '.join(missing)}")
+        if too_short:
+            parts.append(f"Secret(s) must be at least 16 characters: {', '.join(too_short)}")
+        raise RuntimeError(
+            "Certificate Automation refused to start due to insecure runtime configuration. "
+            + "; ".join(parts)
+            + ". Set these as Runtime Environment Variables in Coolify or your root .env."
+        )
+
+
+_validate_runtime_secrets()
 auth_middleware.install_auth_guard(app)
 
 

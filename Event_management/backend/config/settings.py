@@ -37,12 +37,16 @@ def _resolve_upload_folder(raw_folder: str | None) -> str:
 
 
 class Config:
-    ENV = os.getenv("FLASK_ENV", "development")
+    ENV = os.getenv("FLASK_ENV", "development").strip().lower()
     DEBUG = ENV == "development"
     TESTING = False
 
-    SECRET_KEY = os.getenv("SECRET_KEY") or os.urandom(32).hex()
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or SECRET_KEY
+    # In production, never silently invent random per-worker fallback secrets.
+    # Mandatory runtime validation runs in create_app() and fails closed if missing.
+    _raw_secret = os.getenv("SECRET_KEY", "").strip()
+    _raw_jwt = os.getenv("JWT_SECRET_KEY", "").strip()
+    SECRET_KEY = _raw_secret if ENV == "production" else (_raw_secret or os.urandom(32).hex())
+    JWT_SECRET_KEY = _raw_jwt if ENV == "production" else (_raw_jwt or SECRET_KEY)
     JWT_EXPIRES_HOURS = int(os.getenv("JWT_EXPIRES_HOURS", "12"))
 
     # Shared SSO cookie settings (works seamlessly alongside Authorization: Bearer)
@@ -66,6 +70,10 @@ class Config:
 
     CERTIFICATE_API_KEY = os.getenv("CERTIFICATE_API_KEY", "").strip()
     CERTIFICATE_AUTOMATION_URL = os.getenv("CERTIFICATE_AUTOMATION_URL", "").strip()
+    ENFORCE_RUNTIME_SECRETS = (
+        ENV == "production"
+        or os.getenv("ENFORCE_RUNTIME_SECRETS", "").strip().lower() in {"1", "true", "yes"}
+    )
 
 
 class TestConfig(Config):

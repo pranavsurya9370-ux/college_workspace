@@ -81,6 +81,10 @@ JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
 AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "college_erp_token").strip() or "college_erp_token"
 EVENT_MANAGER_API_URL = os.getenv("EVENT_MANAGER_API_URL", "").strip()
 CERTIFICATE_API_KEY = os.getenv("CERTIFICATE_API_KEY", "").strip()
+ENFORCE_RUNTIME_SECRETS = (
+    os.getenv("ENFORCE_RUNTIME_SECRETS", "").strip().lower() in {"1", "true", "yes"}
+    or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+)
 
 ALLOWED_EXCEL_EXTENSIONS = {".xlsx"}
 MAX_UPLOAD_MB = max(1, int(os.getenv("MAX_UPLOAD_MB", "32")))

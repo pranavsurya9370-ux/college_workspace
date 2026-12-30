@@ -62,6 +62,8 @@ def create_app(config_class=Config) -> Flask:
         users_bp,
     )
 
+    from app.workspace import configure_workspace
+    configure_workspace(app)
     app.register_blueprint(auth_bp)
     app.register_blueprint(events_bp)
     app.register_blueprint(registrations_bp)

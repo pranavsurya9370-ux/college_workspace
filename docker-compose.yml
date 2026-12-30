@@ -20,6 +20,7 @@ services:
       ENFORCE_RUNTIME_SECRETS: "true"
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: 5001
+      WORKSPACE_SSO: ${WORKSPACE_SSO:-false}
       PORT: 5001
       # Use :- so Coolify's build phase (`--env-file /artifacts/build-time.env`) can build images
       # without requiring runtime secrets. Event Manager strictly refuses to start at runtime if empty.

@@ -5,7 +5,7 @@ import { useConfig } from '../../context/ConfigContext'
 import { ErrorAlert } from '../../components/States'
 
 export default function LoginPage() {
-  const { login, needsAdminSetup } = useAuth()
+  const { login, needsAdminSetup, workspaceEnabled } = useAuth()
   const { config } = useConfig()
   const navigate = useNavigate()
   const location = useLocation()
@@ -51,6 +51,17 @@ export default function LoginPage() {
 
         <h1 className="auth-title">Sign In</h1>
         <p className="auth-subtitle">Access the administrator portal or your student event account.</p>
+
+        {workspaceEnabled && (
+          <div style={{ marginBottom: 18 }}>
+            {new URLSearchParams(location.search).has('workspace_error') && (
+              <p role="alert">Workspace sign-in failed. Retry or contact the department administrator.</p>
+            )}
+            <a className="btn btn-primary" style={{ width: '100%' }} href="/api/auth/workspace">
+              Continue with Department Workspace
+            </a>
+          </div>
+        )}
 
         {needsAdminSetup && (
           <div className="alert alert-info" style={{ marginBottom: 14 }}>

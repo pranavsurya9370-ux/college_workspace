@@ -39,7 +39,8 @@ def _clear_auth_cookie(response):
 @auth_bp.get("/setup-status")
 def setup_status():
     admin_count = User.query.filter_by(role="admin").count()
-    return jsonify({"needs_admin_setup": admin_count == 0})
+    return jsonify({"needs_admin_setup": admin_count == 0,
+                    "workspace_sso": current_app.config.get("WORKSPACE_SSO", False)})
 
 
 @auth_bp.post("/setup-admin")

@@ -4,6 +4,7 @@ import { apiRequest, getStoredToken, setStoredToken } from '../services/api'
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const [workspaceEnabled, setWorkspaceEnabled] = useState(false)
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false)
@@ -11,6 +12,7 @@ export function AuthProvider({ children }) {
   const checkSession = useCallback(async () => {
     try {
       const setup = await apiRequest('/auth/setup-status')
+      setWorkspaceEnabled(Boolean(setup.workspace_sso))
       setNeedsAdminSetup(Boolean(setup.needs_admin_setup))
     } catch {
       // ignore if server is unreachable; handled on pages
@@ -86,6 +88,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        workspaceEnabled,
         needsAdminSetup,
         isStaff,
         isAdmin,

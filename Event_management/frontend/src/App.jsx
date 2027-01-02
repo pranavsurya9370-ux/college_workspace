@@ -24,10 +24,13 @@ import AttendancePage from './pages/admin/AttendancePage'
 import CertificatesPage from './pages/admin/CertificatesPage'
 import CertificateTemplatesPage from './pages/admin/CertificateTemplatesPage'
 import EmailHistoryPage from './pages/admin/EmailHistoryPage'
+import FeedbackPage from './pages/admin/FeedbackPage'
+import PaymentsPage from './pages/admin/PaymentsPage'
 import CoordinatorsPage from './pages/admin/CoordinatorsPage'
 import UsersPage from './pages/admin/UsersPage'
 import ReportsPage from './pages/admin/ReportsPage'
 import SettingsPage from './pages/admin/SettingsPage'
+import FeedbackFormPage from './pages/public/FeedbackFormPage'
 
 const STAFF_ROLES = ['admin', 'coordinator']
 
@@ -43,6 +46,7 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/setup" element={<SetupAdminPage />} />
+              <Route path="/feedback/:token" element={<FeedbackFormPage />} />
 
               {/* Student Portal */}
               <Route path="/events" element={<StudentEventsPage />} />
@@ -154,6 +158,22 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={STAFF_ROLES}>
                     <EmailHistoryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/feedback"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <FeedbackPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/payments"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <PaymentsPage />
                   </ProtectedRoute>
                 }
               />

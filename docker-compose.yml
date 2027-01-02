@@ -32,8 +32,21 @@ services:
       AUTH_COOKIE_SAMESITE: ${AUTH_COOKIE_SAMESITE:-Lax}
       DATABASE_URL: ${DATABASE_URL:-sqlite:///event_manager.db}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       CERTIFICATE_API_KEY: ${CERTIFICATE_API_KEY:-}
       CERTIFICATE_AUTOMATION_URL: http://certificate-automation:5002
+      # Email delivery for Post-Event Feedback invitations (shares same vars as certificate-automation)
+      EMAIL_ADDRESS: ${EMAIL_ADDRESS:-}
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TIMEOUT: ${SMTP_TIMEOUT:-30}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      # Optional Razorpay online payment gateway (leave empty to use College UPI / Manual verification)
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
     expose:
       - "5001"
     volumes:

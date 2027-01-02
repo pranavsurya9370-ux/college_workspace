@@ -4,6 +4,8 @@ from app.extensions import db
 from app.models.event import Event
 from app.models.registration import Registration
 from app.models.user import User
+from app.models.feedback import FeedbackResponse
+from app.models.payment import Payment
 from app.utils.decorators import roles_required
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")
@@ -65,6 +67,17 @@ def get_dashboard():
         .all()
     ]
 
+    fb_all = FeedbackResponse.query.all()
+    feedback_responses = len(fb_all)
+    avg_feedback_rating = (
+        round(sum(f.overall_rating for f in fb_all) / feedback_responses, 2)
+        if feedback_responses > 0
+        else 0.0
+    )
+    paid_rows = Payment.query.filter_by(status="paid").all()
+    total_collected = round(sum(float(p.amount or 0) for p in paid_rows), 2)
+    pending_payments = Payment.query.filter_by(status="pending_verification").count()
+
     return jsonify(
         {
             "stats": {
@@ -77,6 +90,10 @@ def get_dashboard():
                 "total_attended": total_attended,
                 "total_students": total_students,
                 "open_for_registration": open_for_reg_count,
+                "feedback_responses": feedback_responses,
+                "avg_feedback_rating": avg_feedback_rating,
+                "total_collected": total_collected,
+                "pending_payments": pending_payments,
             },
             "recent_events": recent_events,
             "upcoming_events": upcoming_events,

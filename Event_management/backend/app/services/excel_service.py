@@ -248,3 +248,148 @@ def build_reports_excel(report_data: dict) -> BytesIO:
     _auto_fit_columns(ws_dept)
 
     return _workbook_to_bytes(wb)
+
+
+def build_feedback_excel(event, stats: dict, responses: list) -> BytesIO:
+    wb = Workbook()
+
+    ws_sum = wb.active
+    ws_sum.title = "Feedback Summary"
+    ws_sum["A1"] = f"Post-Event Feedback Report - {event.title}"
+    ws_sum["A1"].font = TITLE_FONT
+    ws_sum["A2"] = (
+        f"Date: {event.event_date.isoformat() if event.event_date else ''}  |  "
+        f"Organizer: {event.organizer}  |  Venue: {event.venue}"
+    )
+    ws_sum["A2"].font = META_FONT
+
+    ws_sum.cell(row=4, column=1, value="Metric")
+    ws_sum.cell(row=4, column=2, value="Value")
+    _style_header_row(ws_sum, 4, 2)
+    meta_rows = [
+        ("Total Invitations", stats.get("total_invited", 0)),
+        ("Emails Sent", stats.get("emails_sent", 0)),
+        ("Emails Failed", stats.get("emails_failed", 0)),
+        ("Responses Received", stats.get("response_count", 0)),
+        ("Response Rate (%)", stats.get("response_rate", 0)),
+        ("Overall Average Rating (out of 5)", stats.get("overall_average", 0)),
+    ]
+    for idx, (label, val) in enumerate(meta_rows, start=5):
+        c1 = ws_sum.cell(row=idx, column=1, value=label)
+        c2 = ws_sum.cell(row=idx, column=2, value=val)
+        c1.border = CELL_BORDER
+        c2.border = CELL_BORDER
+
+    q_header_row = 13
+    ws_sum.cell(row=q_header_row, column=1, value="Q#")
+    ws_sum.cell(row=q_header_row, column=2, value="Question")
+    ws_sum.cell(row=q_header_row, column=3, value="Average Rating (/5)")
+    ws_sum.cell(row=q_header_row, column=4, value="Responses")
+    _style_header_row(ws_sum, q_header_row, 4)
+    for idx, qs in enumerate(stats.get("question_stats", []), start=q_header_row + 1):
+        vals = [qs["number"], qs["label"], qs["average"], qs["count"]]
+        for col_idx, val in enumerate(vals, start=1):
+            c = ws_sum.cell(row=idx, column=col_idx, value=val)
+            c.border = CELL_BORDER
+    _auto_fit_columns(ws_sum)
+
+    ws_resp = wb.create_sheet("Responses")
+    headers = [
+        "Sr. No.",
+        "Participant Name",
+        "Email",
+        "Department",
+        "Q1 Organization",
+        "Q2 Content Quality",
+        "Q3 Arrangements",
+        "Q4 Support",
+        "Q5 Recommendation",
+        "Overall Rating",
+        "Participant Note",
+        "Submitted At",
+    ]
+    for idx, text in enumerate(headers, start=1):
+        ws_resp.cell(row=1, column=idx, value=text)
+    _style_header_row(ws_resp, 1, len(headers))
+
+    for i, resp in enumerate(responses, start=1):
+        row_idx = i + 1
+        vals = [
+            i,
+            resp.student_name,
+            resp.student_email,
+            resp.department,
+            resp.q1_organization,
+            resp.q2_content_quality,
+            resp.q3_arrangements,
+            resp.q4_support,
+            resp.q5_recommendation,
+            round(float(resp.overall_rating), 2),
+            resp.note or "",
+            resp.submitted_at.strftime("%Y-%m-%d %H:%M") if resp.submitted_at else "",
+        ]
+        for col_idx, val in enumerate(vals, start=1):
+            c = ws_resp.cell(row=row_idx, column=col_idx, value=val)
+            c.border = CELL_BORDER
+            c.alignment = Alignment(vertical="center", wrap_text=(col_idx == 11))
+    ws_resp.freeze_panes = "A2"
+    _auto_fit_columns(ws_resp)
+    return _workbook_to_bytes(wb)
+
+
+def build_payments_excel(payments: list) -> BytesIO:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Payments"
+
+    headers = [
+        "Receipt No.",
+        "Event Name",
+        "Student Name",
+        "PRN",
+        "Email",
+        "Amount (INR)",
+        "Payment Method",
+        "Status",
+        "UTR / Razorpay Payment ID",
+        "Razorpay Order ID",
+        "Verified By / Mode",
+        "Paid At",
+        "Created At",
+        "Remarks",
+    ]
+    for idx, text in enumerate(headers, start=1):
+        ws.cell(row=1, column=idx, value=text)
+    _style_header_row(ws, 1, len(headers))
+
+    for i, p in enumerate(payments, start=1):
+        row_idx = i + 1
+        ref_id = p.razorpay_payment_id or p.utr_reference or ""
+        verifier_name = (
+            p.verifier.full_name
+            if p.verifier
+            else ("Razorpay Auto-Verify" if p.provider == "razorpay" and p.status == "paid" else "")
+        )
+        vals = [
+            p.receipt_no or "",
+            p.event.title if p.event else "",
+            p.student_name,
+            p.prn,
+            p.student_email,
+            round(float(p.amount or 0), 2),
+            "Razorpay Online" if p.provider == "razorpay" else "College UPI / Manual",
+            p.status.replace("_", " ").title(),
+            ref_id,
+            p.razorpay_order_id or "",
+            verifier_name,
+            p.paid_at.strftime("%Y-%m-%d %H:%M") if p.paid_at else "",
+            p.created_at.strftime("%Y-%m-%d %H:%M") if p.created_at else "",
+            p.admin_remarks or p.payment_note or "",
+        ]
+        for col_idx, val in enumerate(vals, start=1):
+            c = ws.cell(row=row_idx, column=col_idx, value=val)
+            c.border = CELL_BORDER
+            c.alignment = Alignment(vertical="center")
+    ws.freeze_panes = "A2"
+    _auto_fit_columns(ws)
+    return _workbook_to_bytes(wb)

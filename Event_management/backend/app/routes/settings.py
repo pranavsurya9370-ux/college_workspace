@@ -1,5 +1,7 @@
 from flask import Blueprint, request, jsonify, current_app
 from app.models.settings import AppSetting
+from app.services.email_service import get_email_status
+from app.services.payment_service import get_public_payment_config
 from app.utils.decorators import roles_required
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/api/settings")
@@ -40,6 +42,8 @@ def public_settings():
 def get_settings():
     config = get_public_config()
     config["certificate_api_key_configured"] = bool(current_app.config.get("CERTIFICATE_API_KEY"))
+    config["email"] = get_email_status()
+    config["payment_gateway"] = get_public_payment_config()
     return jsonify(config)
 
 
@@ -62,6 +66,22 @@ def update_settings():
         if key in data:
             AppSetting.set_value(key, _clean_string_list(data.get(key)))
 
+    if "payment_settings" in data and isinstance(data["payment_settings"], dict):
+        ps = data["payment_settings"]
+        upi_id = str(ps.get("upi_id") or "").strip()[:120]
+        upi_payee_name = str(ps.get("upi_payee_name") or "").strip()[:150]
+        payment_instructions = str(ps.get("payment_instructions") or "").strip()[:600]
+        AppSetting.set_value(
+            "payment_settings",
+            {
+                "upi_id": upi_id,
+                "upi_payee_name": upi_payee_name,
+                "payment_instructions": payment_instructions,
+            },
+        )
+
     config = get_public_config()
     config["certificate_api_key_configured"] = bool(current_app.config.get("CERTIFICATE_API_KEY"))
+    config["email"] = get_email_status()
+    config["payment_gateway"] = get_public_payment_config()
     return jsonify({"settings": config, "message": "Settings saved successfully."})

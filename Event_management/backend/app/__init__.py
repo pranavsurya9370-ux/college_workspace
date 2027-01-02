@@ -60,6 +60,8 @@ def create_app(config_class=Config) -> Flask:
         certificate_bp,
         settings_bp,
         users_bp,
+        feedback_bp,
+        payments_bp,
     )
 
     from app.workspace import configure_workspace
@@ -74,6 +76,8 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(certificate_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(users_bp)
+    app.register_blueprint(feedback_bp)
+    app.register_blueprint(payments_bp)
 
     register_error_handlers(app)
 

@@ -8,6 +8,8 @@ from .reports import reports_bp
 from .certificate import certificate_bp
 from .settings import settings_bp
 from .users import users_bp
+from .feedback import feedback_bp
+from .payments import payments_bp
 
 __all__ = [
     "auth_bp",
@@ -20,4 +22,6 @@ __all__ = [
     "certificate_bp",
     "settings_bp",
     "users_bp",
+    "feedback_bp",
+    "payments_bp",
 ]

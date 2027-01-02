@@ -16,6 +16,8 @@ import {
   FileText,
   Mail,
   ShieldCheck,
+  MessageSquare,
+  CreditCard,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useConfig } from '../context/ConfigContext'
@@ -32,6 +34,8 @@ const PAGE_TITLES = [
   { prefix: '/admin/certificates', title: 'Certificates' },
   { prefix: '/admin/certificate-templates', title: 'Certificate Templates' },
   { prefix: '/admin/email-history', title: 'Email History' },
+  { prefix: '/admin/feedback', title: 'Event Feedback' },
+  { prefix: '/admin/payments', title: 'Payments' },
   { prefix: '/admin/coordinators', title: 'Event Coordinators' },
   { prefix: '/admin/users', title: 'User Management' },
   { prefix: '/admin/reports', title: 'Reports & History' },
@@ -65,6 +69,8 @@ export default function AdminLayout({ children, titleOverride }) {
     { to: '/admin/certificates', label: 'Certificates', icon: Award },
     { to: '/admin/certificate-templates', label: 'Certificate Templates', icon: FileText },
     { to: '/admin/email-history', label: 'Email History', icon: Mail },
+    { to: '/admin/feedback', label: 'Feedback', icon: MessageSquare },
+    { to: '/admin/payments', label: 'Payments', icon: CreditCard },
     { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { to: '/admin/users', label: user?.role === 'admin' ? 'User Management' : 'Coordinators', icon: user?.role === 'admin' ? ShieldCheck : UserCheck, altTo: '/admin/coordinators' },
     { to: '/admin/settings', label: 'Settings', icon: Settings },

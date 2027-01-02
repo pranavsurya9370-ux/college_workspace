@@ -79,6 +79,7 @@ class Config:
 
     APP_NAME = os.getenv("APP_NAME", "Event Manager")
     INSTITUTION_NAME = os.getenv("INSTITUTION_NAME", "College Event Portal")
+    PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
 
     CERTIFICATE_API_KEY = os.getenv("CERTIFICATE_API_KEY", "").strip()
     CERTIFICATE_AUTOMATION_URL = os.getenv("CERTIFICATE_AUTOMATION_URL", "").strip()

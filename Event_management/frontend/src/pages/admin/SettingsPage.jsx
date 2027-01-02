@@ -80,7 +80,19 @@ export default function SettingsPage() {
     categories: [],
     academic_years: [],
     certificate_api_key_configured: false,
+    email: { configured: false, provider: null },
+    payment_gateway: {
+      razorpay_enabled: false,
+      razorpay_mode: null,
+      webhook_configured: false,
+      upi_configured: false,
+      upi_id: '',
+      upi_payee_name: '',
+      payment_instructions: '',
+    },
   })
+  const [upiForm, setUpiForm] = useState({ upi_id: '', upi_payee_name: '', payment_instructions: '' })
+  const [savingUpi, setSavingUpi] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -94,6 +106,11 @@ export default function SettingsPage() {
     try {
       const data = await apiRequest('/settings')
       setForm(data)
+      setUpiForm({
+        upi_id: data.payment_gateway?.upi_id || '',
+        upi_payee_name: data.payment_gateway?.upi_payee_name || '',
+        payment_instructions: data.payment_gateway?.payment_instructions || '',
+      })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -125,6 +142,23 @@ export default function SettingsPage() {
       showToast(err.message, 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSaveUpi = async (e) => {
+    e.preventDefault()
+    setSavingUpi(true)
+    try {
+      const res = await apiRequest('/settings', {
+        method: 'PUT',
+        body: { payment_settings: upiForm },
+      })
+      setForm(res.settings)
+      showToast('Payment gateway UPI settings saved.', 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    } finally {
+      setSavingUpi(false)
     }
   }
 
@@ -229,6 +263,73 @@ export default function SettingsPage() {
                   <div className="form-actions">
                     <button type="submit" className="btn btn-primary" disabled={saving}>
                       {saving ? 'Saving...' : 'Save Settings'}
+                    </button>
+                  </div>
+                )}
+              </form>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <h3 className="card-title">Payment Gateway &amp; College UPI Settings</h3>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className={`badge ${form.payment_gateway?.razorpay_enabled ? 'badge-success' : 'badge-warning'}`}>
+                  {form.payment_gateway?.razorpay_enabled
+                    ? `Razorpay ${String(form.payment_gateway.razorpay_mode).toUpperCase()}`
+                    : 'Razorpay Keys Not Set'}
+                </span>
+                <span className={`badge ${form.email?.configured ? 'badge-success' : 'badge-warning'}`}>
+                  {form.email?.configured
+                    ? `Email: ${String(form.email.provider).toUpperCase()}`
+                    : 'Email Not Set'}
+                </span>
+              </div>
+            </div>
+            <div className="card-body">
+              <form onSubmit={handleSaveUpi} className="stack-16">
+                <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>
+                  Configure your official College UPI details for manual UTR verification on paid events. To enable instant online UPI/Card/NetBanking checkout, add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> in your server environment variables (Coolify).
+                </p>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">College UPI ID</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={upiForm.upi_id}
+                      disabled={!isAdmin}
+                      placeholder="e.g., collegeevents@sbi"
+                      onChange={(e) => setUpiForm((p) => ({ ...p, upi_id: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Payee / Account Name</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={upiForm.upi_payee_name}
+                      disabled={!isAdmin}
+                      placeholder="e.g., Department Event Committee"
+                      onChange={(e) => setUpiForm((p) => ({ ...p, upi_payee_name: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group form-full">
+                    <label className="form-label">Payment Instructions (Shown to Students)</label>
+                    <textarea
+                      className="form-textarea"
+                      rows={2}
+                      value={upiForm.payment_instructions}
+                      disabled={!isAdmin}
+                      placeholder="e.g., Pay exact event fee using GPay/PhonePe/Paytm and enter your 12-digit UTR number below."
+                      onChange={(e) => setUpiForm((p) => ({ ...p, payment_instructions: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                {isAdmin && (
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn-primary" disabled={savingUpi}>
+                      {savingUpi ? 'Saving...' : 'Save Payment Settings'}
                     </button>
                   </div>
                 )}

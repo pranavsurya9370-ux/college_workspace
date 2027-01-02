@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Download, Edit, Trash2, Users, CheckSquare, Award, Copy, Check, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Download, Edit, Trash2, Users, CheckSquare, Award, Copy, Check, ExternalLink, MessageSquare } from 'lucide-react'
 import AdminLayout from '../../layouts/AdminLayout'
 import StatusBadge from '../../components/StatusBadge'
 import ConfirmModal from '../../components/ConfirmModal'
@@ -131,6 +131,9 @@ export default function EventDetailPage() {
               <a href="#event-certificates" className="btn btn-primary btn-sm">
                 <Award size={14} /> Certificates
               </a>
+              <Link to={`/admin/feedback?event_id=${event.id}`} className="btn btn-secondary btn-sm">
+                <MessageSquare size={14} /> Feedback
+              </Link>
               <Link to={`/admin/events/${event.id}/edit`} className="btn btn-secondary btn-sm">
                 <Edit size={14} /> Edit Event
               </Link>
@@ -183,6 +186,9 @@ export default function EventDetailPage() {
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCertificate}>
                   <Award size={14} /> Export Certificate Excel
                 </button>
+                <Link to={`/admin/feedback?event_id=${event.id}`} className="btn btn-secondary btn-sm">
+                  <MessageSquare size={14} /> Send Feedback Email
+                </Link>
               </div>
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

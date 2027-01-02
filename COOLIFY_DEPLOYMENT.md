@@ -124,3 +124,27 @@ Leave **Available at Buildtime** **unchecked** for all backend secrets.
 | Event Manager `pytest` suite | **Passed (3 / 3)** |
 | `certificate-automation/Dockerfile` line endings | **Normalized to LF** |
 | `docker compose build`, `docker compose up -d`, `docker compose ps`, container logs | **Not executed locally** — Docker Desktop daemon is not running on this Windows machine (`dockerDesktopLinuxEngine` pipe not found). |
+
+
+---
+
+## Post-Event Feedback & Payment Gateway Setup on Coolify
+
+The integrated Event Manager now includes:
+- **Post-Event Feedback (`/admin/feedback` + public `/feedback/<token>`):** Send 5-question feedback invitations with an optional genuine participant note via email (or click **Generate Links Only** to share links manually). Track delivery status, live rating averages, notes, and export `.xlsx` reports.
+- **Payment Gateway (`/admin/payments` + Student Event Checkout):** Supports **Razorpay** instant online checkout (UPI/Cards/NetBanking with server-side HMAC-SHA256 verification) **and** **College UPI / Manual UTR Verification** (configurable in **Admin → Settings → Payment Gateway & College UPI Settings**).
+
+### Optional Coolify Runtime Environment Variables (`event-manager`)
+
+All variables below are optional at build time and safe with `:-` defaults in `docker-compose.yml`:
+
+| Variable | Purpose |
+| --- | --- |
+| `PUBLIC_APP_URL` | Public HTTPS URL used inside feedback emails (e.g., `https://event.xplain.in`). |
+| `EMAIL_ADDRESS`, `EMAIL_APP_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` | SMTP email delivery (shared automatically with `certificate-automation`). |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Alternative HTTPS email delivery (port 443) if SMTP ports are blocked. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Enables instant Razorpay Test/Live checkout on paid events (`registration_fee > 0`). Leave empty to use College UPI / Manual UTR verification. |
+| `RAZORPAY_WEBHOOK_SECRET` | Optional webhook verification secret for `POST /api/payments/webhook`. |
+
+### Database Compatibility
+- New tables (`feedback_requests`, `feedback_responses`, `payments`) are created automatically by `db.create_all()` on startup — safe for both SQLite and PostgreSQL, with **zero changes to existing tables or data**.

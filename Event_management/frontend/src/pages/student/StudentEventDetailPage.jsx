@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Clock, MapPin, User, Phone, Users } from 'lucide-react'
+import { ArrowLeft, Calendar, Clock, MapPin, User, Phone, Users, CreditCard, Copy, Check, Receipt } from 'lucide-react'
 import StudentLayout from '../../layouts/StudentLayout'
 import StatusBadge from '../../components/StatusBadge'
 import ConfirmModal from '../../components/ConfirmModal'
+import PaymentReceiptModal from '../../components/PaymentReceiptModal'
 import { ErrorAlert, LoadingState } from '../../components/States'
 import { useAuth } from '../../context/AuthContext'
 import { useConfig } from '../../context/ConfigContext'
@@ -35,6 +36,13 @@ export default function StudentEventDetailPage() {
   const [submitting, setSubmitting] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [paymentConfig, setPaymentConfig] = useState(null)
+  const [myPayment, setMyPayment] = useState(null)
+  const [utrInput, setUtrInput] = useState('')
+  const [utrNote, setUtrNote] = useState('')
+  const [paying, setPaying] = useState(false)
+  const [copiedUpi, setCopiedUpi] = useState(false)
+  const [receipt, setReceipt] = useState(null)
 
   const loadEvent = useCallback(async () => {
     setLoading(true)
@@ -42,12 +50,23 @@ export default function StudentEventDetailPage() {
     try {
       const res = await apiRequest(`/events/${eventId}`)
       setEvent(res.event)
+      if (Number(res.event?.registration_fee || 0) > 0) {
+        apiRequest('/payments/config').then(setPaymentConfig).catch(() => {})
+        if (user && !isStaff) {
+          apiRequest('/payments/my')
+            .then((pRes) => {
+              const matched = (pRes.payments || []).find((p) => p.event_id === Number(eventId))
+              setMyPayment(matched || null)
+            })
+            .catch(() => {})
+        }
+      }
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [eventId])
+  }, [eventId, user, isStaff])
 
   useEffect(() => {
     loadEvent()
@@ -109,6 +128,105 @@ export default function StudentEventDetailPage() {
       showToast(err.message, 'error')
     } finally {
       setCancelling(false)
+    }
+  }
+
+  const loadRazorpayScript = () => new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+
+  const handleRazorpayPay = async () => {
+    setPaying(true)
+    try {
+      const loaded = await loadRazorpayScript()
+      if (!loaded) {
+        showToast('Unable to load Razorpay checkout. Please try UPI / Manual payment.', 'error')
+        return
+      }
+      const order = await apiRequest(`/payments/events/${eventId}/create-order`, { method: 'POST' })
+      const rz = new window.Razorpay({
+        key: order.key_id,
+        amount: order.amount_paise,
+        currency: order.currency,
+        name: order.institution_name,
+        description: order.event_title,
+        order_id: order.order_id,
+        prefill: order.prefill,
+        theme: { color: '#1b365d' },
+        handler: async (response) => {
+          try {
+            const verified = await apiRequest('/payments/verify', {
+              method: 'POST',
+              body: response,
+            })
+            setMyPayment(verified.payment)
+            showToast(verified.message || 'Payment verified!', 'success')
+          } catch (err) {
+            showToast(err.message || 'Payment verification failed.', 'error')
+          }
+        },
+      })
+      rz.on('payment.failed', (resp) => {
+        showToast(resp?.error?.description || 'Payment was not completed.', 'error')
+      })
+      rz.open()
+    } catch (err) {
+      showToast(err.message || 'Unable to start online payment.', 'error')
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  const handleSubmitUpi = async (e) => {
+    e.preventDefault()
+    if (!utrInput.trim()) {
+      showToast('Please enter your UTR / Transaction Reference ID.', 'warning')
+      return
+    }
+    setPaying(true)
+    try {
+      const res = await apiRequest(`/payments/events/${eventId}/submit-upi`, {
+        method: 'POST',
+        body: { utr_reference: utrInput.trim(), payment_note: utrNote.trim() },
+      })
+      setMyPayment(res.payment)
+      setUtrInput('')
+      setUtrNote('')
+      showToast(res.message || 'Payment reference submitted!', 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  const handleViewReceipt = async () => {
+    if (!myPayment) return
+    try {
+      const res = await apiRequest(`/payments/${myPayment.id}/receipt`)
+      setReceipt(res.receipt)
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
+
+  const handleCopyUpi = async () => {
+    if (!paymentConfig?.upi_id) return
+    try {
+      await navigator.clipboard.writeText(paymentConfig.upi_id)
+      setCopiedUpi(true)
+      showToast('College UPI ID copied!', 'success')
+      setTimeout(() => setCopiedUpi(false), 2000)
+    } catch {
+      window.prompt('Copy UPI ID:', paymentConfig.upi_id)
     }
   }
 
@@ -241,6 +359,105 @@ export default function StudentEventDetailPage() {
                       <div className="detail-item-value"><StatusBadge status={myReg.attendance_status} /></div>
                     </div>
                   </div>
+
+                  {Number(event.registration_fee || 0) > 0 && (
+                    <div style={{ border: '1px solid var(--color-border-strong)', borderRadius: 6, padding: 14, background: 'var(--color-surface-alt)' }} className="stack-16">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--color-navy)' }}>
+                          <CreditCard size={15} /> Event Fee: {formatFee(event.registration_fee)}
+                        </strong>
+                        {myPayment && (
+                          <StatusBadge
+                            status={myPayment.status}
+                            label={String(myPayment.status).replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                          />
+                        )}
+                      </div>
+
+                      {myPayment?.status === 'paid' ? (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                          <span style={{ fontSize: 12.5, color: '#15803d', fontWeight: 600 }}>
+                            Payment verified! Receipt: {myPayment.receipt_no}
+                          </span>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={handleViewReceipt}>
+                            <Receipt size={13} /> View Receipt
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {myPayment?.status === 'pending_verification' && (
+                            <div className="alert alert-warning" style={{ fontSize: 12.5 }}>
+                              UTR <strong>{myPayment.utr_reference}</strong> submitted and awaiting organizer verification.
+                            </div>
+                          )}
+
+                          {paymentConfig?.razorpay_enabled && (
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              style={{ width: '100%' }}
+                              disabled={paying}
+                              onClick={handleRazorpayPay}
+                            >
+                              <CreditCard size={15} /> {paying ? 'Opening Checkout...' : `Pay ${formatFee(event.registration_fee)} via Razorpay`}
+                            </button>
+                          )}
+
+                          {(paymentConfig?.upi_configured || !paymentConfig?.razorpay_enabled) && (
+                            <form onSubmit={handleSubmitUpi} className="stack-16">
+                              {paymentConfig?.upi_id && (
+                                <div style={{ fontSize: 12.5, background: '#fff', padding: 10, borderRadius: 4, border: '1px solid var(--color-border)' }}>
+                                  <div><strong>Pay via College UPI:</strong></div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                                    <code>{paymentConfig.upi_id}</code>
+                                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyUpi}>
+                                      {copiedUpi ? <Check size={12} /> : <Copy size={12} />}
+                                      {copiedUpi ? 'Copied' : 'Copy'}
+                                    </button>
+                                  </div>
+                                  {paymentConfig.upi_payee_name && (
+                                    <div style={{ marginTop: 3, color: 'var(--color-text-muted)' }}>
+                                      Payee: {paymentConfig.upi_payee_name}
+                                    </div>
+                                  )}
+                                  {paymentConfig.payment_instructions && (
+                                    <div style={{ marginTop: 4, color: 'var(--color-text-secondary)' }}>
+                                      {paymentConfig.payment_instructions}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <div className="form-group">
+                                <label className="form-label" style={{ fontSize: 12 }}>
+                                  Enter UTR / Transaction Reference ID
+                                </label>
+                                <input
+                                  type="text"
+                                  className="form-input"
+                                  value={utrInput}
+                                  onChange={(e) => setUtrInput(e.target.value)}
+                                  placeholder="e.g., 436123456789"
+                                />
+                              </div>
+                              <div className="form-group">
+                                <input
+                                  type="text"
+                                  className="form-input"
+                                  value={utrNote}
+                                  onChange={(e) => setUtrNote(e.target.value)}
+                                  placeholder="Optional note (e.g., Paid via GPay)"
+                                />
+                              </div>
+                              <button type="submit" className="btn btn-secondary btn-sm" disabled={paying} style={{ width: '100%' }}>
+                                {paying ? 'Submitting...' : myPayment?.status === 'pending_verification' ? 'Update UTR Reference' : 'Submit Payment Reference'}
+                              </button>
+                            </form>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   {myReg.status !== 'Rejected' && event.allow_cancellation && event.event_status !== 'Completed' && event.event_status !== 'Cancelled' && (
                     <button
                       type="button"
@@ -399,6 +616,7 @@ export default function StudentEventDetailPage() {
         onConfirm={handleCancelRegistration}
         onCancel={() => setConfirmCancel(false)}
       />
+      <PaymentReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </StudentLayout>
   )
 }

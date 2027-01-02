@@ -72,6 +72,7 @@ class Registration(db.Model):
                 "organizer": self.event.organizer,
                 "event_status": self.event.event_status,
                 "registration_status": self.event.registration_status,
+                "registration_fee": float(self.event.registration_fee or 0.0),
                 "allow_cancellation": bool(self.event.allow_cancellation),
                 "certificate_requires_attendance": bool(self.event.certificate_requires_attendance),
             }

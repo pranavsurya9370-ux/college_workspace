@@ -11,6 +11,8 @@ import { formatDate, formatTime } from '../../utils/formatters'
 export default function StudentMyRegistrationsPage() {
   const { showToast } = useToast()
   const [regs, setRegs] = useState([])
+  const [feedbackByReg, setFeedbackByReg] = useState({})
+  const [paymentByReg, setPaymentByReg] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [cancelTarget, setCancelTarget] = useState(null)
@@ -20,8 +22,20 @@ export default function StudentMyRegistrationsPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await apiRequest('/registrations/my')
+      const [res, fbRes, payRes] = await Promise.all([
+        apiRequest('/registrations/my'),
+        apiRequest('/feedback/my').catch(() => ({ items: [] })),
+        apiRequest('/payments/my').catch(() => ({ payments: [] })),
+      ])
       setRegs(res.registrations || [])
+      const fbMap = {}
+      ;(fbRes.items || []).forEach((item) => { fbMap[item.registration_id] = item })
+      setFeedbackByReg(fbMap)
+      const payMap = {}
+      ;(payRes.payments || []).forEach((p) => {
+        if (!payMap[p.registration_id]) payMap[p.registration_id] = p
+      })
+      setPaymentByReg(payMap)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -82,6 +96,7 @@ export default function StudentMyRegistrationsPage() {
                   <th>Date &amp; Time</th>
                   <th>Venue</th>
                   <th>Registration</th>
+                  <th>Payment</th>
                   <th>Attendance</th>
                   <th>Certificate</th>
                   <th>Actions</th>
@@ -95,6 +110,9 @@ export default function StudentMyRegistrationsPage() {
                     r.event?.event_status !== 'Completed' &&
                     r.event?.event_status !== 'Cancelled'
 
+                  const fbItem = feedbackByReg[r.id]
+                  const payItem = paymentByReg[r.id]
+                  const isPaidEvent = Number(r.event?.registration_fee || 0) > 0
                   return (
                     <tr key={r.id}>
                       <td>
@@ -107,6 +125,18 @@ export default function StudentMyRegistrationsPage() {
                       </td>
                       <td>{r.event?.venue}</td>
                       <td><StatusBadge status={r.status} /></td>
+                      <td>
+                        {!isPaidEvent ? (
+                          <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Free</span>
+                        ) : payItem ? (
+                          <StatusBadge
+                            status={payItem.status}
+                            label={String(payItem.status).replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                          />
+                        ) : (
+                          <StatusBadge status="pending" label={`Pay ₹${Number(r.event.registration_fee).toFixed(0)}`} />
+                        )}
+                      </td>
                       <td><StatusBadge status={r.attendance_status} /></td>
                       <td>
                         {r.certificate_eligible ? (
@@ -118,8 +148,16 @@ export default function StudentMyRegistrationsPage() {
                       <td>
                         <div className="table-actions">
                           <Link to={`/events/${r.event_id}`} className="btn btn-secondary btn-sm">
-                            View
+                            {isPaidEvent && payItem?.status !== 'paid' ? 'View / Pay' : 'View'}
                           </Link>
+                          {fbItem && !fbItem.submitted && (
+                            <Link to={`/feedback/${fbItem.token}`} className="btn btn-primary btn-sm">
+                              Give Feedback
+                            </Link>
+                          )}
+                          {fbItem?.submitted && (
+                            <StatusBadge status="Submitted" label="Feedback Sent" />
+                          )}
                           {canCancel && (
                             <button
                               type="button"

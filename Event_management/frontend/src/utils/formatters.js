@@ -50,15 +50,27 @@ export function statusBadgeClass(status) {
     case 'Approved':
     case 'Present':
     case 'Eligible':
+    case 'Sent':
+    case 'Submitted':
+    case 'paid':
+    case 'Paid':
       return 'badge-success'
     case 'Pending':
     case 'Ongoing':
+    case 'pending':
+    case 'pending_verification':
+    case 'Pending Verification':
       return 'badge-warning'
     case 'Rejected':
     case 'Cancelled':
     case 'Absent':
+    case 'Failed':
+    case 'failed':
+    case 'rejected':
       return 'badge-danger'
     case 'Upcoming':
+    case 'refunded':
+    case 'Refunded':
       return 'badge-info'
     case 'Closed':
     case 'Completed':

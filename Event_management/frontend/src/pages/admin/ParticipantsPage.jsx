@@ -243,6 +243,7 @@ export default function ParticipantsPage() {
                   <th>Year / Class</th>
                   <th>Contact</th>
                   <th>Reg. Date</th>
+                  <th>Payment</th>
                   <th>Status</th>
                   <th>Attendance</th>
                   <th>Actions</th>
@@ -258,6 +259,31 @@ export default function ParticipantsPage() {
                     <td>{p.academic_year}</td>
                     <td>{p.contact_number}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(p.registered_at)}</td>
+                    <td>
+                      {!p.payment_required && !p.payment ? (
+                        <span className="badge badge-neutral">Free</span>
+                      ) : !p.payment ? (
+                        <StatusBadge status="failed" label={`Unpaid (₹${Number(selectedEvent?.registration_fee || 0).toFixed(0)})`} />
+                      ) : (
+                        <div>
+                          <StatusBadge
+                            status={p.payment.status}
+                            label={
+                              p.payment.status === 'paid'
+                                ? `Paid (₹${Number(p.payment.amount || 0).toFixed(0)})`
+                                : p.payment.status === 'pending_verification'
+                                ? 'Verify UTR'
+                                : String(p.payment.status).replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                            }
+                          />
+                          {(p.payment.razorpay_payment_id || p.payment.utr_reference) && (
+                            <div className="cell-sub" style={{ wordBreak: 'break-all', marginTop: 2 }}>
+                              {p.payment.razorpay_payment_id || `UTR: ${p.payment.utr_reference}`}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td><StatusBadge status={p.status} /></td>
                     <td>
                       {p.status === 'Approved' ? (

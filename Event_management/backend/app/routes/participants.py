@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify, send_file
 from app.extensions import db
 from app.models.event import Event
 from app.models.registration import Registration
+from app.routes.registrations import build_payment_map_for_registrations
 from app.services.validation import VALID_REGISTRATION_STATUSES, VALID_ATTENDANCE_STATUSES
 from app.services.excel_service import build_participants_excel
 from app.utils.decorators import roles_required
@@ -54,6 +55,14 @@ def list_event_participants(event_id: int):
         return jsonify({"error": "Event not found."}), 404
 
     regs = _filtered_participants_query(event_id).all()
+    pay_map = build_payment_map_for_registrations([r.id for r in regs])
+    fee = float(event.registration_fee or 0.0)
+    participants_payload = []
+    for r in regs:
+        item = r.to_dict()
+        item["payment"] = pay_map.get(r.id)
+        item["payment_required"] = fee > 0
+        participants_payload.append(item)
 
     # Available departments for filter dropdown derived from real registrations
     all_depts = [
@@ -69,8 +78,8 @@ def list_event_participants(event_id: int):
     return jsonify(
         {
             "event": event.to_dict(include_stats=True),
-            "participants": [r.to_dict() for r in regs],
-            "total": len(regs),
+            "participants": participants_payload,
+            "total": len(participants_payload),
             "departments": all_depts,
         }
     )

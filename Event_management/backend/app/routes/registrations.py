@@ -3,10 +3,40 @@ from flask import Blueprint, request, jsonify, g
 from app.extensions import db
 from app.models.event import Event
 from app.models.registration import Registration
+from app.models.payment import Payment
 from app.services.validation import validate_registration_payload, VALID_REGISTRATION_STATUSES
 from app.utils.decorators import token_required, roles_required
 
 registrations_bp = Blueprint("registrations", __name__, url_prefix="/api/registrations")
+
+
+def build_payment_map_for_registrations(reg_ids: list[int]) -> dict[int, dict]:
+    """Return latest relevant payment summary per registration in a single query."""
+    if not reg_ids:
+        return {}
+    rows = (
+        Payment.query.filter(Payment.registration_id.in_(reg_ids))
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
+        .all()
+    )
+    by_reg: dict[int, dict] = {}
+    for p in rows:
+        existing = by_reg.get(p.registration_id)
+        # Prefer a verified 'paid' record over any newer failed/pending attempt
+        if existing and existing["status"] == "paid":
+            continue
+        if not existing or p.status == "paid":
+            by_reg[p.registration_id] = {
+                "id": p.id,
+                "status": p.status,
+                "provider": p.provider,
+                "amount": round(float(p.amount or 0.0), 2),
+                "utr_reference": p.utr_reference or "",
+                "razorpay_payment_id": p.razorpay_payment_id or "",
+                "receipt_no": p.receipt_no or "",
+                "admin_remarks": p.admin_remarks or "",
+            }
+    return by_reg
 
 
 def _occupied_seats(event_id: int, exclude_reg_id: int | None = None) -> int:
@@ -188,7 +218,30 @@ def list_all_registrations():
         )
 
     regs = query.order_by(Registration.registered_at.desc()).all()
-    return jsonify({"registrations": [r.to_dict(include_event=True) for r in regs], "total": len(regs)})
+    pay_map = build_payment_map_for_registrations([r.id for r in regs])
+    payment_filter = (request.args.get("payment_status") or "").strip().lower()
+
+    results = []
+    for r in regs:
+        item = r.to_dict(include_event=True)
+        pay_info = pay_map.get(r.id)
+        fee = float(r.event.registration_fee or 0.0) if r.event else 0.0
+        item["payment"] = pay_info
+        item["payment_required"] = fee > 0
+        if payment_filter:
+            if payment_filter == "free" and fee > 0:
+                continue
+            if payment_filter == "unpaid" and (fee <= 0 or (pay_info and pay_info["status"] in ("paid", "pending_verification"))):
+                continue
+            if payment_filter == "paid" and (not pay_info or pay_info["status"] != "paid"):
+                continue
+            if payment_filter == "pending_verification" and (not pay_info or pay_info["status"] != "pending_verification"):
+                continue
+            if payment_filter in ("rejected", "failed", "refunded") and (not pay_info or pay_info["status"] != payment_filter):
+                continue
+        results.append(item)
+
+    return jsonify({"registrations": results, "total": len(results)})
 
 
 @registrations_bp.patch("/<int:reg_id>/status")

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Clock, MapPin, User, Phone, Users, CreditCard, Copy, Check, Receipt } from 'lucide-react'
+import { ArrowLeft, Calendar, Clock, MapPin, User, Phone, Users, CreditCard, Receipt } from 'lucide-react'
 import StudentLayout from '../../layouts/StudentLayout'
 import StatusBadge from '../../components/StatusBadge'
 import ConfirmModal from '../../components/ConfirmModal'
 import PaymentReceiptModal from '../../components/PaymentReceiptModal'
+import UpiQrCard from '../../components/UpiQrCard'
 import { ErrorAlert, LoadingState } from '../../components/States'
 import { useAuth } from '../../context/AuthContext'
 import { useConfig } from '../../context/ConfigContext'
@@ -108,6 +109,10 @@ export default function StudentEventDetailPage() {
       })
       showToast(res.message || 'Registered successfully!', 'success')
       await loadEvent()
+      // 1-step smooth checkout: auto-open Razorpay if enabled for paid events
+      if (Number(event?.registration_fee || 0) > 0 && paymentConfig?.razorpay_enabled) {
+        handleRazorpayPay()
+      }
     } catch (err) {
       setSubmitError(err.message)
       if (err.fields) setFieldErrors(err.fields)
@@ -406,26 +411,16 @@ export default function StudentEventDetailPage() {
                           {(paymentConfig?.upi_configured || !paymentConfig?.razorpay_enabled) && (
                             <form onSubmit={handleSubmitUpi} className="stack-16">
                               {paymentConfig?.upi_id && (
-                                <div style={{ fontSize: 12.5, background: '#fff', padding: 10, borderRadius: 4, border: '1px solid var(--color-border)' }}>
-                                  <div><strong>Pay via College UPI:</strong></div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                                    <code>{paymentConfig.upi_id}</code>
-                                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyUpi}>
-                                      {copiedUpi ? <Check size={12} /> : <Copy size={12} />}
-                                      {copiedUpi ? 'Copied' : 'Copy'}
-                                    </button>
-                                  </div>
-                                  {paymentConfig.upi_payee_name && (
-                                    <div style={{ marginTop: 3, color: 'var(--color-text-muted)' }}>
-                                      Payee: {paymentConfig.upi_payee_name}
-                                    </div>
-                                  )}
-                                  {paymentConfig.payment_instructions && (
-                                    <div style={{ marginTop: 4, color: 'var(--color-text-secondary)' }}>
-                                      {paymentConfig.payment_instructions}
-                                    </div>
-                                  )}
-                                </div>
+                                <UpiQrCard
+                                  upiId={paymentConfig.upi_id}
+                                  payeeName={paymentConfig.upi_payee_name}
+                                  amount={event.registration_fee}
+                                  note={`Event: ${event.title}`}
+                                  instructions={paymentConfig.payment_instructions}
+                                  onCopy={handleCopyUpi}
+                                  copied={copiedUpi}
+                                  label="Scan & Pay Exact Event Fee"
+                                />
                               )}
                               <div className="form-group">
                                 <label className="form-label" style={{ fontSize: 12 }}>
@@ -598,8 +593,21 @@ export default function StudentEventDetailPage() {
                   </div>
 
                   <button type="submit" className="btn btn-primary" disabled={submitting} style={{ width: '100%' }}>
-                    {submitting ? 'Submitting Registration...' : 'Register Now'}
+                    {submitting
+                      ? 'Submitting Registration...'
+                      : Number(event.registration_fee || 0) > 0
+                      ? `Register & Pay ${formatFee(event.registration_fee)}`
+                      : 'Register Now'}
                   </button>
+                  {Number(event.registration_fee || 0) > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--color-text-muted)', textAlign: 'center' }}>
+                      {paymentConfig?.razorpay_enabled
+                        ? 'After registering, Razorpay checkout will open automatically.'
+                        : paymentConfig?.upi_configured
+                        ? 'Right after clicking above, your UPI QR code & payment options will appear here.'
+                        : 'Registration fee applies. Payment instructions will appear right after submission.'}
+                    </div>
+                  )}
                 </form>
               )}
             </div>

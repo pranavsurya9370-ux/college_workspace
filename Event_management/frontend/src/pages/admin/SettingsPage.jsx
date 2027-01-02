@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useConfig } from '../../context/ConfigContext'
 import { useToast } from '../../context/ToastContext'
 import { apiRequest } from '../../services/api'
+import UpiQrCard from '../../components/UpiQrCard'
 
 function EditableChipList({ label, hint, items, onChange, disabled }) {
   const [draft, setDraft] = useState('')
@@ -326,6 +327,19 @@ export default function SettingsPage() {
                     />
                   </div>
                 </div>
+                {upiForm.upi_id.trim() && (
+                  <div style={{ maxWidth: 280 }}>
+                    <UpiQrCard
+                      upiId={upiForm.upi_id.trim()}
+                      payeeName={upiForm.upi_payee_name.trim()}
+                      amount={100}
+                      note="Sample Event Fee Preview"
+                      compact
+                      showActions={false}
+                      label="Live QR Preview (Sample ₹100)"
+                    />
+                  </div>
+                )}
                 {isAdmin && (
                   <div className="form-actions">
                     <button type="submit" className="btn btn-primary" disabled={savingUpi}>
